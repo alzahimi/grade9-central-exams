@@ -52,6 +52,7 @@
     // Mock exam state
     examConfig: { sub: "all", count: 10, minutes: 10 },
     examSession: null, // { questions, answers, idx, remainingSec, timerId, finished }
+    quizPoints: 0,
     swReady: false,
     isOnline: navigator.onLine !== false
   };
@@ -103,6 +104,7 @@
         if (saved.grade && GRADES[saved.grade]) state.grade = saved.grade;
         if (saved.skin === "calm" || saved.skin === "night") state.skin = saved.skin;
         if (saved.fontSize === "sm" || saved.fontSize === "md" || saved.fontSize === "lg") state.fontSize = saved.fontSize;
+        if (typeof saved.quizPoints === "number" && saved.quizPoints >= 0) state.quizPoints = saved.quizPoints;
         if (saved.gradeStore && typeof saved.gradeStore === "object") {
           for (const gId of GRADE_ORDER) {
             const b = saved.gradeStore[gId];
@@ -150,6 +152,7 @@
           grade: state.grade,
           skin: state.skin,
           fontSize: state.fontSize,
+          quizPoints: state.quizPoints,
           gradeStore: state.gradeStore
         })
       );
@@ -231,6 +234,67 @@
   }
 
   // === Speech Synthesis (Feature #5) ===
+  function getTotalCompletedAllGrades() {
+    state.gradeStore[state.grade] = {
+      doneMap: state.doneMap,
+      starredMap: state.starredMap,
+      mistakes: state.mistakes,
+      lastLesson: state.lastLesson
+    };
+    let totalDone = 0;
+    for (const gId of GRADE_ORDER) {
+      const b = state.gradeStore[gId];
+      if (b && b.doneMap) {
+        totalDone += Object.values(b.doneMap).filter(Boolean).length;
+      }
+    }
+    return totalDone;
+  }
+
+  function getCloudProgressPayload() {
+    return {
+      completedLessons: getTotalCompletedAllGrades(),
+      quizPoints: state.quizPoints || 0,
+      grade: state.grade,
+      progressJson: {
+        grade: state.grade,
+        quizPoints: state.quizPoints || 0,
+        gradeStore: state.gradeStore
+      }
+    };
+  }
+
+  function applyCloudProgress(cloudJson, cloudQuizPoints) {
+    if (!cloudJson || typeof cloudJson !== "object") return;
+    if (cloudJson.gradeStore && typeof cloudJson.gradeStore === "object") {
+      for (const gId of GRADE_ORDER) {
+        const cb = cloudJson.gradeStore[gId];
+        if (!cb || typeof cb !== "object") continue;
+        const lb = state.gradeStore[gId] || emptyBucket();
+        state.gradeStore[gId] = {
+          doneMap: Object.assign({}, lb.doneMap, cb.doneMap || {}),
+          starredMap: Object.assign({}, lb.starredMap, cb.starredMap || {}),
+          mistakes: Object.assign({}, lb.mistakes, cb.mistakes || {}),
+          lastLesson: cb.lastLesson || lb.lastLesson || null
+        };
+      }
+    }
+    const pts = Math.max(
+      Number(state.quizPoints) || 0,
+      Number(cloudQuizPoints) || 0,
+      Number(cloudJson.quizPoints) || 0
+    );
+    state.quizPoints = pts;
+    bindActiveGradeBucket();
+    saveState();
+  }
+
+  function triggerCloudSync() {
+    if (typeof window.syncCloudProgress === "function") {
+      window.syncCloudProgress(getCloudProgressPayload());
+    }
+  }
+
   function speakEnglish(text, btnEl) {
     if (!text) return;
     if (!("speechSynthesis" in window)) {
@@ -489,17 +553,28 @@
     stopExamTimer();
     state.examSession.finished = true;
     let addedErrors = 0;
+    let correctCount = 0;
     state.examSession.questions.forEach((q, idx) => {
       const picked = state.examSession.answers[idx];
-      if (picked !== q.ans) {
+      if (picked === q.ans) {
+        correctCount++;
+      } else {
         recordMistake(q);
         addedErrors++;
       }
     });
+    const earnedPoints = correctCount * 5;
+    if (earnedPoints > 0) {
+      state.quizPoints = (state.quizPoints || 0) + earnedPoints;
+      saveState();
+    }
+    triggerCloudSync();
     if (byTimeout) {
-      showToast("انتهى وقت الاختبار — تم التصحيح تلقائيًا!");
+      showToast("انتهى وقت الاختبار — حصلت على +" + earnedPoints + " نقطة!");
     } else if (addedErrors > 0) {
-      showToast("تم حفظ " + addedErrors + " خطأ في قائمة «أخطائي» للمراجعة");
+      showToast("+" + earnedPoints + " نقطة • حُفظ " + addedErrors + " خطأ في «أخطائي» للمراجعة");
+    } else {
+      showToast("ممتاز! إجابات كاملة (+" + earnedPoints + " نقطة) 🏆");
     }
     render();
   }
@@ -596,6 +671,7 @@
           '</button>' +
           '<button class="nav-btn tool-btn' + (state.view === "flashcards" ? " active" : "") + '" data-action="nav" data-val="flashcards">🃏 بطاقات الاستذكار</button>' +
           '<button class="nav-btn tool-btn' + (state.view === "summary" ? " active" : "") + '" data-action="nav" data-val="summary">📄 ملخص ليلة الاختبار</button>' +
+          '<button class="nav-btn tool-btn' + (state.view === "leaderboard" ? " active" : "") + '" data-action="nav" data-val="leaderboard">🏆 لوحة الشرف</button>' +
         '</div>' +
       '</nav>'
     );
@@ -677,6 +753,7 @@
           '<button class="hero-btn" data-action="share-progress">📤 مشاركة التقدم</button>' +
           '<button class="hero-btn" data-action="nav" data-val="exam">⏱ ابدأ اختبارًا تجريبيًا</button>' +
           '<button class="hero-btn" data-action="nav" data-val="summary">📄 ملخص ليلة الاختبار</button>' +
+          '<button class="hero-btn" data-action="nav" data-val="leaderboard">🏆 لوحة الشرف</button>' +
         '</div>' +
       '</section>' +
       '<section class="grade-grid no-print" aria-label="الصفوف المستهدفة">' + gradeCardsHtml + '</section>' +
@@ -702,6 +779,11 @@
           '<div class="tool-card-icon">📄</div>' +
           '<div class="tool-card-title">ملخص ليلة الاختبار</div>' +
           '<div class="tool-card-desc">ورقة مكثفة لكل مادة جاهزة للمراجعة السريعة والطباعة PDF</div>' +
+        '</div>' +
+        '<div class="card tool-card tool-card-gold" data-action="nav" data-val="leaderboard">' +
+          '<div class="tool-card-icon">🏆</div>' +
+          '<div class="tool-card-title">لوحة الشرف والترتيب</div>' +
+          '<div class="tool-card-desc">نافس زملاءك واجمع النقاط من الدروس والاختبارات لتصدّر الترتيب</div>' +
         '</div>' +
       '</section>'
     );
@@ -1207,24 +1289,39 @@
     const app = document.getElementById("app");
     if (!app) return;
 
+    if (window.AuthApp && window.AuthApp.shouldShowWelcome()) {
+      app.innerHTML = window.AuthApp.renderWelcomeView();
+      window.AuthApp.bindDomEvents();
+      return;
+    }
+
     let mainHtml = "";
     if (state.view === "home") mainHtml = renderHome();
     else if (state.view === "exam") mainHtml = renderExam();
     else if (state.view === "mistakes") mainHtml = renderMistakes();
     else if (state.view === "flashcards") mainHtml = renderFlashcards();
     else if (state.view === "summary") mainHtml = renderSummary();
-    else {
+    else if (state.view === "leaderboard") {
+      mainHtml = window.AuthApp ? window.AuthApp.renderLeaderboardView() : renderHome();
+    } else {
       const sub = getSubject(state.view);
       mainHtml = sub ? renderSubject(sub) : renderHome();
     }
 
+    const profileBarHtml = window.AuthApp ? window.AuthApp.renderProfileBar() : "";
+    const modalHtml = window.AuthApp ? window.AuthApp.renderAccountModal() : "";
+
     app.innerHTML =
       '<div class="app-shell">' +
         renderTopBar() +
+        profileBarHtml +
         renderGradeBar() +
         renderNav() +
         '<main>' + mainHtml + '</main>' +
-      '</div>';
+      '</div>' +
+      modalHtml;
+
+    if (window.AuthApp) window.AuthApp.bindDomEvents();
 
     // Restore focus on search input if user was typing
     const searchEl = document.getElementById("subject-search");
@@ -1247,6 +1344,10 @@
     const target = e.target.closest("[data-action]");
     if (!target) return;
     const action = target.dataset.action;
+
+    if (window.AuthApp && window.AuthApp.handleAction(action, target, e)) {
+      return;
+    }
 
     if (action === "speak") {
       e.stopPropagation();
@@ -1280,6 +1381,7 @@
       state.activeUnit = "all";
       state.query = "";
       if (nextView === "flashcards" && !state.fcOrder.length) initFlashcards("all", false);
+      if (nextView === "leaderboard" && window.AuthApp) window.AuthApp.onOpenLeaderboard();
       render();
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
@@ -1317,6 +1419,7 @@
       const lId = target.dataset.lesson;
       state.doneMap[lId] = !state.doneMap[lId];
       saveState();
+      triggerCloudSync();
       render();
       return;
     }
@@ -1517,6 +1620,16 @@
   // === Boot ===
   loadState();
   initFlashcards("all", false);
+  if (window.AuthApp) {
+    window.AuthApp.init({
+      render: render,
+      showToast: showToast,
+      getProgressPayload: getCloudProgressPayload,
+      applyCloudProgress: applyCloudProgress,
+      setGrade: switchGrade,
+      getSkin: function () { return state.skin; }
+    });
+  }
   if (!handleHashRoute()) {
     render();
   }

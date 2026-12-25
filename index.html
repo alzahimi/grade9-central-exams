@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>الاختبارات المركزية ونافس — جميع الصفوف المستهدفة (ف1)</title>
-  <meta name="description" content="تطبيق مذاكرة تفاعلي شامل لجميع الصفوف المستهدفة في الاختبارات المركزية ونافس (الثالث الابتدائي، السادس الابتدائي، الثالث المتوسط) — يعمل بدون إنترنت." />
+  <meta name="description" content="تطبيق مذاكرة تفاعلي شامل لجميع الصفوف المستهدفة في الاختبارات المركزية ونافس (الثالث الابتدائي، السادس الابتدائي، الثالث المتوسط) مع الحسابات ولوحة الشرف — يعمل بدون إنترنت." />
 
   <!-- PWA & iOS Standalone Meta Tags -->
   <meta name="theme-color" id="meta-theme-color" content="#14624f" />
@@ -28,6 +28,11 @@
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <!-- Supabase SDK (يعمل التطبيق بدون إنترنت بسلاسة حتى لو لم يُحمّل) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js"></script>
+  <script src="./avatars.js"></script>
+  <script src="./auth.js"></script>
   <script src="./data-g3.js"></script>
   <script src="./data-g6.js"></script>
   <script src="./data-m3.js"></script>

@@ -1,9 +1,12 @@
-/* Service Worker — الاختبارات المركزية ونافس (جميع الصفوف — Offline-First PWA v2) */
-const CACHE_NAME = "central-exams-all-grades-pwa-v2";
+/* Service Worker — الاختبارات المركزية ونافس (النسخة السحابية PWA v3) */
+const CACHE_NAME = "central-exams-all-grades-pwa-v3";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
+  "./config.js",
+  "./avatars.js",
+  "./auth.js",
   "./data-g3.js",
   "./data-g6.js",
   "./data-m3.js",
@@ -32,9 +35,10 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
+  // لا تخزّن أي طلب ليس GET أو أي طلب إلى Supabase أو مصادر خارجية
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.hostname.endsWith("supabase.co") || url.origin !== self.location.origin) return;
 
   event.respondWith(
     caches.match(event.request).then((cached) => {
