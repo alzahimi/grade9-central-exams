@@ -26,7 +26,7 @@
     profile: null,
     guestMode: false,
     tab: "signup", // signup | login
-    otpStage: null, // null | verify
+    otpStage: null, recoveryMode: false, // null | verify
     busy: false,
     error: "",
     info: "",
@@ -37,7 +37,7 @@
       grade: "m3",
       gender: "female",
       avatar: "star",
-      otp: ""
+      otp: "", password: "", confirmPassword: "", newPassword: ""
     },
     modalOpen: false,
     modalBusy: false,
@@ -209,6 +209,13 @@
 
     try {
       sb.auth.onAuthStateChange(async (event, session) => {
+        if (event === "PASSWORD_RECOVERY") {
+          auth.recoveryMode = true;
+          auth.error = "";
+          auth.info = "أدخل كلمة المرور الجديدة لحسابك الآن.";
+          hooks.render();
+          return;
+        }
         if (event === "SIGNED_OUT") {
           auth.user = null;
           auth.profile = null;
@@ -294,14 +301,54 @@
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   }
 
-  async function handleSendOtp() {
+  async function handleAuthSubmit() {
     auth.error = "";
     auth.info = "";
     const email = (auth.form.email || "").trim().toLowerCase();
+    const password = String(auth.form.password || "");
+
+    if (auth.tab === "forgot") {
+      if (!isValidEmail(email)) {
+        auth.error = "يرجى إدخال بريدك الإلكتروني المسجّل لاستعادة كلمة المرور.";
+        hooks.render();
+        return;
+      }
+      initClient();
+      if (!sb) {
+        auth.error = "تعذّر الاتصال بالخادم حاليًا. تأكد من الإنترنت وحاول مجددًا.";
+        hooks.render();
+        return;
+      }
+      auth.busy = true;
+      hooks.render();
+      try {
+        const redirectUrl = (window.location.origin && window.location.origin !== "null")
+          ? (window.location.origin + window.location.pathname)
+          : undefined;
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl });
+        if (error) {
+          const msg = String(error.message || "");
+          if (/rate limit|seconds|too many/i.test(msg)) {
+            auth.error = "تم إرسال رسالة استعادة قبل قليل — انتظر دقيقة ثم حاول مجددًا.";
+          } else {
+            auth.error = "تعذّر إرسال رابط الاستعادة: " + msg;
+          }
+        } else {
+          auth.info = "تم إرسال رابط استعادة كلمة المرور إلى " + email + " — افتحه من بريدك لتعيين كلمة مرور جديدة.";
+        }
+      } catch (_) {
+        auth.error = "حدث خطأ في الاتصال بالإنترنت.";
+      } finally {
+        auth.busy = false;
+        hooks.render();
+      }
+      return;
+    }
 
     if (auth.tab === "signup") {
       const uname = (auth.form.username || "").trim();
       const confirmEmail = (auth.form.confirmEmail || "").trim().toLowerCase();
+      const confirmPass = String(auth.form.confirmPassword || "");
       if (uname.length < 2 || uname.length > 24) {
         auth.error = "يرجى كتابة اسم المستخدم (من حرفين إلى 24 حرفًا).";
         hooks.render();
@@ -317,9 +364,24 @@
         hooks.render();
         return;
       }
+      if (password.length < 6) {
+        auth.error = "كلمة المرور يجب أن تكون 6 أحرف أو أرقام على الأقل.";
+        hooks.render();
+        return;
+      }
+      if (password !== confirmPass) {
+        auth.error = "كلمة المرور وتأكيدها غير متطابقين.";
+        hooks.render();
+        return;
+      }
     } else {
       if (!isValidEmail(email)) {
-        auth.error = "يرجى إدخال بريد إلكتروني صحيح لتسجيل الدخول.";
+        auth.error = "يرجى إدخال بريد إلكتروني صحيح.";
+        hooks.render();
+        return;
+      }
+      if (password.length < 6) {
+        auth.error = "يرجى إدخال كلمة المرور (6 أحرف على الأقل).";
         hooks.render();
         return;
       }
@@ -335,43 +397,130 @@
     auth.busy = true;
     hooks.render();
     try {
-      if (auth.tab === "signup") {
-        try {
-          window.localStorage.setItem("central_exams_pending_signup_v1", JSON.stringify({
-            email: email,
-            username: (auth.form.username || "").trim(),
-            grade: auth.form.grade || "m3",
-            gender: auth.form.gender || "female",
-            avatar: auth.form.avatar || "star"
-          }));
-        } catch (_) {}
-      }
       const redirectUrl = (window.location.origin && window.location.origin !== "null")
         ? (window.location.origin + window.location.pathname)
         : undefined;
-      const { error } = await sb.auth.signInWithOtp({
-        email: email,
-        options: {
-          shouldCreateUser: auth.tab === "signup",
-          emailRedirectTo: redirectUrl
-        }
-      });
-      if (error) {
-        const msg = String(error.message || "");
-        if (/signups not allowed|user not found/i.test(msg)) {
-          auth.error = "لم نجد حسابًا بهذا البريد. جرّب التبديل إلى تبويب «إنشاء حساب جديد».";
-        } else if (/rate limit|seconds|too many/i.test(msg)) {
-          auth.error = "تم إرسال رمز قبل قليل — انتظر لحظات قليلة ثم حاول مجددًا.";
+
+      if (auth.tab === "signup") {
+        const pendingData = {
+          email: email,
+          username: (auth.form.username || "").trim(),
+          grade: auth.form.grade || "m3",
+          gender: auth.form.gender || "female",
+          avatar: auth.form.avatar || "star"
+        };
+        try {
+          window.localStorage.setItem("central_exams_pending_signup_v1", JSON.stringify(pendingData));
+        } catch (_) {}
+
+        const { data, error } = await sb.auth.signUp({
+          email: email,
+          password: password,
+          options: { emailRedirectTo: redirectUrl }
+        });
+        if (error) {
+          const msg = String(error.message || "");
+          if (/already registered|already exists/i.test(msg)) {
+            auth.error = "هذا البريد مسجّل مسبقًا! جرّب «تسجيل الدخول» أو «نسيت كلمة المرور».";
+          } else if (/rate limit|seconds|too many/i.test(msg)) {
+            auth.error = "تم إرسال طلب قبل قليل — انتظر لحظات ثم حاول مجددًا.";
+          } else {
+            auth.error = "تعذّر إنشاء الحساب: " + msg;
+          }
+        } else if (data && data.session && data.user) {
+          auth.user = data.user;
+          const row = {
+            id: data.user.id,
+            username: pendingData.username,
+            email: email,
+            grade: GRADE_LABELS[pendingData.grade] ? pendingData.grade : "m3",
+            gender: pendingData.gender === "male" ? "male" : "female",
+            avatar: pendingData.avatar || "star",
+            updated_at: new Date().toISOString()
+          };
+          const { data: upData } = await sb.from("profiles").upsert(row, { onConflict: "id" }).select("*").maybeSingle();
+          auth.profile = upData || row;
+          saveProfileCache(auth.profile);
+          try { window.localStorage.removeItem("central_exams_pending_signup_v1"); } catch (_) {}
+          setGuestMode(false);
+          auth.form.password = "";
+          auth.form.confirmPassword = "";
+          if (hooks.onSignedIn) hooks.onSignedIn(auth.profile);
+          hooks.showToast("أهلاً بك يا " + auth.profile.username + "! تم إنشاء حسابك بنجاح 🎉");
         } else {
-          auth.error = "تعذّر إرسال الرمز: " + msg;
+          auth.info = "تم إنشاء الحساب! أرسلنا رسالة تأكيد إلى " + email + " — افتح الرابط في بريدك لتفعيل الحساب والدخول.";
         }
       } else {
-        auth.otpStage = "verify";
-        auth.form.otp = "";
-        auth.info = "تم إرسال رسالة التفعيل إلى " + email + " — افتح الرابط داخل الرسالة للدخول مباشرة (أو أدخل الرمز الرقمي أدناه إن ظهر).";
+        const { data, error } = await sb.auth.signInWithPassword({
+          email: email,
+          password: password
+        });
+        if (error || !data || !data.user) {
+          const msg = String((error && error.message) || "");
+          if (/invalid login credentials/i.test(msg)) {
+            auth.error = "البريد الإلكتروني أو كلمة المرور غير صحيحة. تأكد منهما أو اضغط «نسيت كلمة المرور».";
+          } else if (/email not confirmed/i.test(msg)) {
+            auth.error = "يرجى تأكيد البريد الإلكتروني أولًا من الرسالة المرسلة إليك، أو إيقاف شرط تأكيد الإيميل في إعدادات Supabase.";
+          } else {
+            auth.error = "تعذّر تسجيل الدخول: " + msg;
+          }
+        } else {
+          auth.user = data.user;
+          let prof = await fetchProfile(data.user.id);
+          if (!prof) {
+            const fallbackRow = {
+              id: data.user.id,
+              username: (email.split("@")[0] || "طالب"),
+              email: email,
+              grade: "m3",
+              gender: "female",
+              avatar: "star",
+              updated_at: new Date().toISOString()
+            };
+            const { data: upData } = await sb.from("profiles").upsert(fallbackRow, { onConflict: "id" }).select("*").maybeSingle();
+            prof = upData || fallbackRow;
+          }
+          auth.profile = prof;
+          saveProfileCache(prof);
+          setGuestMode(false);
+          auth.form.password = "";
+          if (hooks.onSignedIn) hooks.onSignedIn(prof);
+          hooks.showToast("مرحبًا بعودتك يا " + prof.username + " 👋");
+        }
       }
     } catch (err) {
       auth.error = "حدث خطأ في الاتصال بالإنترنت. حاول مجددًا أو تصفّح كضيف.";
+    } finally {
+      auth.busy = false;
+      hooks.render();
+    }
+  }
+
+  async function handleUpdateRecoveredPassword() {
+    auth.error = "";
+    auth.info = "";
+    const np = String(auth.form.newPassword || "");
+    if (np.length < 6) {
+      auth.error = "كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل.";
+      hooks.render();
+      return;
+    }
+    initClient();
+    if (!sb) return;
+    auth.busy = true;
+    hooks.render();
+    try {
+      const { error } = await sb.auth.updateUser({ password: np });
+      if (error) {
+        auth.error = "تعذّر تحديث كلمة المرور: " + error.message;
+      } else {
+        auth.recoveryMode = false;
+        auth.form.newPassword = "";
+        if (auth.user) await fetchProfile(auth.user.id);
+        hooks.showToast("تم تحديث كلمة المرور بنجاح ✓");
+      }
+    } catch (_) {
+      auth.error = "حدث خطأ في الاتصال.";
     } finally {
       auth.busy = false;
       hooks.render();
@@ -658,28 +807,42 @@
     const inVerify = auth.otpStage === "verify";
 
     let formBody = "";
-    if (inVerify) {
+    if (auth.recoveryMode) {
       formBody = (
-        '<form id="auth-verify-form" class="auth-form" novalidate>' +
+        '<form id="auth-recovery-form" class="auth-form" novalidate>' +
           '<div class="otp-banner">' +
-            '<div class="otp-banner-icon">📩</div>' +
+            '<div class="otp-banner-icon">🔐</div>' +
             '<div>' +
-              '<div class="otp-banner-title">أدخل رمز التفعيل المرسل إلى بريدك</div>' +
-              '<div class="otp-banner-sub">' + esc(f.email) + '</div>' +
+              '<div class="otp-banner-title">تعيين كلمة مرور جديدة</div>' +
+              '<div class="otp-banner-sub">أدخل كلمة المرور الجديدة لحسابك</div>' +
             '</div>' +
           '</div>' +
           '<label class="auth-field">' +
-            '<span>رمز التفعيل (6–8 أرقام)</span>' +
-            '<input id="auth-otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="••••••" value="' + esc(f.otp) + '" class="auth-input otp-input" dir="ltr" required />' +
+            '<span>كلمة المرور الجديدة (6 أحرف فأكثر)</span>' +
+            '<input id="auth-new-pass" type="password" autocomplete="new-password" minlength="6" placeholder="••••••" value="' + esc(f.newPassword) + '" class="auth-input" dir="ltr" required />' +
           '</label>' +
           (auth.error ? '<div class="auth-alert is-err">⚠️ ' + esc(auth.error) + '</div>' : '') +
           (auth.info ? '<div class="auth-alert is-ok">✓ ' + esc(auth.info) + '</div>' : '') +
           '<button type="submit" class="btn btn-primary auth-submit" ' + (auth.busy ? 'disabled' : '') + '>' +
-            (auth.busy ? 'جارٍ التحقق...' : '✓ تأكيد الرمز والدخول') +
+            (auth.busy ? 'جارٍ الحفظ...' : '✓ حفظ كلمة المرور والدخول') +
+          '</button>' +
+        '</form>'
+      );
+    } else if (auth.tab === "forgot") {
+      formBody = (
+        '<form id="auth-send-form" class="auth-form" novalidate>' +
+          '<label class="auth-field">' +
+            '<span>البريد الإلكتروني المسجّل</span>' +
+            '<input id="auth-email" type="email" autocomplete="email" placeholder="name@example.com" value="' + esc(f.email) + '" class="auth-input" dir="ltr" required />' +
+          '</label>' +
+          '<div class="auth-hint">سنرسل لك رابطًا على بريدك الإلكتروني لتعيين كلمة مرور جديدة فورًا.</div>' +
+          (auth.error ? '<div class="auth-alert is-err">⚠️ ' + esc(auth.error) + '</div>' : '') +
+          (auth.info ? '<div class="auth-alert is-ok">✓ ' + esc(auth.info) + '</div>' : '') +
+          '<button type="submit" class="btn btn-primary auth-submit" ' + (auth.busy ? 'disabled' : '') + '>' +
+            (auth.busy ? 'جارٍ الإرسال...' : '📩 إرسال رابط استعادة كلمة المرور') +
           '</button>' +
           '<div class="auth-sub-actions">' +
-            '<button type="button" class="btn btn-soft" data-action="auth-resend" ' + (auth.busy ? 'disabled' : '') + '>🔄 إعادة إرسال الرمز</button>' +
-            '<button type="button" class="btn btn-soft" data-action="auth-back-email">تعديل البريد</button>' +
+            '<button type="button" class="btn btn-soft" data-action="auth-tab" data-val="login">← العودة لتسجيل الدخول</button>' +
           '</div>' +
         '</form>'
       );
@@ -692,12 +855,22 @@
           '</label>' +
           '<div class="auth-row-2">' +
             '<label class="auth-field">' +
-              '<span>البريد الإلكتروني</span>' +
+              '<span>البريد الإلكتروني (لاستعادة كلمة المرور)</span>' +
               '<input id="auth-email" type="email" autocomplete="email" placeholder="name@example.com" value="' + esc(f.email) + '" class="auth-input" dir="ltr" required />' +
             '</label>' +
             '<label class="auth-field">' +
               '<span>تأكيد البريد الإلكتروني</span>' +
               '<input id="auth-confirm-email" type="email" autocomplete="email" placeholder="أعد كتابة البريد للتأكيد" value="' + esc(f.confirmEmail) + '" class="auth-input" dir="ltr" required />' +
+            '</label>' +
+          '</div>' +
+          '<div class="auth-row-2">' +
+            '<label class="auth-field">' +
+              '<span>كلمة المرور (6 أحرف فأكثر)</span>' +
+              '<input id="auth-password" type="password" autocomplete="new-password" minlength="6" placeholder="••••••" value="' + esc(f.password) + '" class="auth-input" dir="ltr" required />' +
+            '</label>' +
+            '<label class="auth-field">' +
+              '<span>تأكيد كلمة المرور</span>' +
+              '<input id="auth-confirm-password" type="password" autocomplete="new-password" minlength="6" placeholder="أعد كتابة كلمة المرور" value="' + esc(f.confirmPassword) + '" class="auth-input" dir="ltr" required />' +
             '</label>' +
           '</div>' +
           '<div class="auth-row-2">' +
@@ -724,7 +897,7 @@
           (auth.error ? '<div class="auth-alert is-err">⚠️ ' + esc(auth.error) + '</div>' : '') +
           (auth.info ? '<div class="auth-alert is-ok">✓ ' + esc(auth.info) + '</div>' : '') +
           '<button type="submit" class="btn btn-primary auth-submit" ' + (auth.busy ? 'disabled' : '') + '>' +
-            (auth.busy ? 'جارٍ إرسال الرمز...' : '📩 إرسال رمز التفعيل على البريد') +
+            (auth.busy ? 'جارٍ إنشاء الحساب...' : '✨ إنشاء الحساب والدخول فورًا') +
           '</button>' +
         '</form>'
       );
@@ -732,15 +905,21 @@
       formBody = (
         '<form id="auth-send-form" class="auth-form" novalidate>' +
           '<label class="auth-field">' +
-            '<span>البريد الإلكتروني المسجّل</span>' +
+            '<span>البريد الإلكتروني</span>' +
             '<input id="auth-email" type="email" autocomplete="email" placeholder="name@example.com" value="' + esc(f.email) + '" class="auth-input" dir="ltr" required />' +
           '</label>' +
-          '<div class="auth-hint">سنرسل لك رمز تفعيل سريعًا على بريدك بدون الحاجة لحفظ كلمة مرور — وستستعيد تقدمك ونقاطك تلقائيًا.</div>' +
+          '<label class="auth-field">' +
+            '<span>كلمة المرور</span>' +
+            '<input id="auth-password" type="password" autocomplete="current-password" minlength="6" placeholder="••••••" value="' + esc(f.password) + '" class="auth-input" dir="ltr" required />' +
+          '</label>' +
           (auth.error ? '<div class="auth-alert is-err">⚠️ ' + esc(auth.error) + '</div>' : '') +
           (auth.info ? '<div class="auth-alert is-ok">✓ ' + esc(auth.info) + '</div>' : '') +
           '<button type="submit" class="btn btn-primary auth-submit" ' + (auth.busy ? 'disabled' : '') + '>' +
-            (auth.busy ? 'جارٍ إرسال الرمز...' : '📩 إرسال رمز الدخول على البريد') +
+            (auth.busy ? 'جارٍ تسجيل الدخول...' : '🔑 تسجيل الدخول') +
           '</button>' +
+          '<div class="auth-sub-actions">' +
+            '<button type="button" class="btn btn-soft" data-action="auth-tab" data-val="forgot">نسيت كلمة المرور؟ استعادتها عبر البريد</button>' +
+          '</div>' +
         '</form>'
       );
     }
@@ -993,6 +1172,9 @@
     bindVal("auth-username", auth.form, "username");
     bindVal("auth-email", auth.form, "email");
     bindVal("auth-confirm-email", auth.form, "confirmEmail");
+    bindVal("auth-password", auth.form, "password");
+    bindVal("auth-confirm-password", auth.form, "confirmPassword");
+    bindVal("auth-new-pass", auth.form, "newPassword");
     bindVal("auth-otp", auth.form, "otp");
     bindVal("acc-username", auth.editForm, "username");
     bindVal("acc-code", auth.editForm, "code");
@@ -1001,7 +1183,14 @@
     if (sendForm) {
       sendForm.addEventListener("submit", (e) => {
         e.preventDefault();
-        handleSendOtp();
+        handleAuthSubmit();
+      });
+    }
+    const recForm = document.getElementById("auth-recovery-form");
+    if (recForm) {
+      recForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        handleUpdateRecoveredPassword();
       });
     }
     const verifyForm = document.getElementById("auth-verify-form");
@@ -1023,7 +1212,7 @@
   // === Action Delegation ===
   function handleAction(action, target, e) {
     if (action === "auth-tab") {
-      auth.tab = target.dataset.val === "login" ? "login" : "signup";
+      auth.tab = target.dataset.val === "login" ? "login" : target.dataset.val === "forgot" ? "forgot" : "signup";
       auth.otpStage = null;
       auth.error = "";
       auth.info = "";
@@ -1119,7 +1308,7 @@
       bootstrapSession();
     },
     shouldShowWelcome: function () {
-      return !auth.user && !auth.guestMode;
+      return auth.recoveryMode || (!auth.user && !auth.guestMode);
     },
     onOpenLeaderboard: function () {
       if (!auth.lb.loaded || !auth.lb.rows.length) {
