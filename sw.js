@@ -1,10 +1,12 @@
-/* Service Worker — الاختبارات المركزية ثالث متوسط (Offline-First PWA) */
-const CACHE_NAME = "central-exams-g9-t1-pwa-v1";
+/* Service Worker — الاختبارات المركزية ونافس (جميع الصفوف — Offline-First PWA v2) */
+const CACHE_NAME = "central-exams-all-grades-pwa-v2";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
-  "./data.js",
+  "./data-g3.js",
+  "./data-g6.js",
+  "./data-m3.js",
   "./diagrams.js",
   "./app.js",
   "./manifest.json",
@@ -23,37 +25,29 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
-      )
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
-  const req = event.request;
-  if (req.method !== "GET") return;
+  if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => {
-      if (cached) return cached;
-      return fetch(req)
+    caches.match(event.request).then((cached) => {
+      const networkFetch = fetch(event.request)
         .then((res) => {
           if (res && res.status === 200 && res.type === "basic") {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
           }
           return res;
         })
-        .catch(() => {
-          if (req.mode === "navigate") {
-            return caches.match("./index.html");
-          }
-          return new Response("Offline", { status: 503, statusText: "Offline" });
-        });
+        .catch(() => cached);
+      return cached || networkFetch;
     })
   );
 });

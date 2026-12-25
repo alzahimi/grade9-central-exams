@@ -1,22 +1,38 @@
-/* الاختبارات المركزية — ثالث متوسط (PWA Application) */
+/* الاختبارات المركزية ونافس — جميع الصفوف المستهدفة (PWA Application v2) */
 (function () {
   "use strict";
 
-  const DATA = window.APP_DATA;
-  const SUBJECTS = DATA.subjects || [];
-  const EXTRA_QUESTIONS = DATA.extraExamQuestions || [];
-  const FLASHCARDS = DATA.flashcards || [];
-  const NIGHT_SUMMARIES = DATA.nightSummaries || {};
+  const GRADE_ORDER = ["g3", "g6", "m3"];
+  const GRADES = window.GRADES_DATA || {};
 
-  const STORAGE_KEY = "central_exams_g9_pwa_v1";
+  function getGrade(gradeId) {
+    const id = gradeId || state.grade;
+    return GRADES[id] || GRADES.m3 || GRADES.g6 || GRADES.g3 || {
+      id: "m3", name: "الصف الثالث المتوسط", shortName: "ثالث متوسط", term: "الفصل الدراسي الأول",
+      badge: "4 مواد", subtitle: "", icon: "🎓", subjects: [], extraExamQuestions: [], flashcards: [], nightSummaries: {}
+    };
+  }
+  function getSubjects(gradeId) { return getGrade(gradeId).subjects || []; }
+  function getExtraQuestions(gradeId) { return getGrade(gradeId).extraExamQuestions || []; }
+  function getFlashcards(gradeId) { return getGrade(gradeId).flashcards || []; }
+  function getNightSummaries(gradeId) { return getGrade(gradeId).nightSummaries || {}; }
+
+  const STORAGE_KEY = "central_exams_all_grades_pwa_v2";
+  const LEGACY_STORAGE_KEY = "central_exams_g9_pwa_v1";
+
+  function emptyBucket() {
+    return { doneMap: {}, starredMap: {}, mistakes: {}, lastLesson: null };
+  }
 
   // === State ===
   const state = {
+    grade: "m3", // g3 | g6 | m3
     skin: "calm",
     fontSize: "md",
     view: "home", // home | lughati | math | science | english | exam | mistakes | flashcards | summary
     activeUnit: "all",
     query: "",
+    gradeStore: { g3: emptyBucket(), g6: emptyBucket(), m3: emptyBucket() },
     doneMap: {},
     starredMap: {},
     mistakes: {},
@@ -40,32 +56,101 @@
     isOnline: navigator.onLine !== false
   };
 
+  function bindActiveGradeBucket() {
+    if (!state.gradeStore[state.grade]) state.gradeStore[state.grade] = emptyBucket();
+    const b = state.gradeStore[state.grade];
+    state.doneMap = b.doneMap || (b.doneMap = {});
+    state.starredMap = b.starredMap || (b.starredMap = {});
+    state.mistakes = b.mistakes || (b.mistakes = {});
+    state.lastLesson = b.lastLesson || null;
+  }
+
+  function switchGrade(newGrade, silent) {
+    if (!GRADES[newGrade]) return;
+    stopExamTimer();
+    state.examSession = null;
+    // Sync current bucket before leaving
+    state.gradeStore[state.grade] = {
+      doneMap: state.doneMap,
+      starredMap: state.starredMap,
+      mistakes: state.mistakes,
+      lastLesson: state.lastLesson
+    };
+    state.grade = newGrade;
+    bindActiveGradeBucket();
+    state.view = "home";
+    state.activeUnit = "all";
+    state.query = "";
+    state.examConfig.sub = "all";
+    state.summarySub = "all";
+    state.fcKnown = {};
+    initFlashcards("all", false);
+    document.title = "الاختبارات المركزية — " + getGrade().shortName + " (ف1)";
+    saveState();
+    if (!silent) {
+      showToast("تم التبديل إلى " + getGrade().name + " ✓");
+      render();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
   // === Persistence ===
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const saved = JSON.parse(raw);
-      if (saved.skin === "calm" || saved.skin === "night") state.skin = saved.skin;
-      if (saved.fontSize === "sm" || saved.fontSize === "md" || saved.fontSize === "lg") state.fontSize = saved.fontSize;
-      if (saved.doneMap && typeof saved.doneMap === "object") state.doneMap = saved.doneMap;
-      if (saved.starredMap && typeof saved.starredMap === "object") state.starredMap = saved.starredMap;
-      if (saved.mistakes && typeof saved.mistakes === "object") state.mistakes = saved.mistakes;
-      if (saved.lastLesson && typeof saved.lastLesson === "object") state.lastLesson = saved.lastLesson;
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved.grade && GRADES[saved.grade]) state.grade = saved.grade;
+        if (saved.skin === "calm" || saved.skin === "night") state.skin = saved.skin;
+        if (saved.fontSize === "sm" || saved.fontSize === "md" || saved.fontSize === "lg") state.fontSize = saved.fontSize;
+        if (saved.gradeStore && typeof saved.gradeStore === "object") {
+          for (const gId of GRADE_ORDER) {
+            const b = saved.gradeStore[gId];
+            if (b && typeof b === "object") {
+              state.gradeStore[gId] = {
+                doneMap: (b.doneMap && typeof b.doneMap === "object") ? b.doneMap : {},
+                starredMap: (b.starredMap && typeof b.starredMap === "object") ? b.starredMap : {},
+                mistakes: (b.mistakes && typeof b.mistakes === "object") ? b.mistakes : {},
+                lastLesson: (b.lastLesson && typeof b.lastLesson === "object") ? b.lastLesson : null
+              };
+            }
+          }
+        }
+      } else {
+        // Migrate legacy v1 (m3) progress seamlessly
+        const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (legacyRaw) {
+          const old = JSON.parse(legacyRaw);
+          if (old.skin === "calm" || old.skin === "night") state.skin = old.skin;
+          if (old.fontSize === "sm" || old.fontSize === "md" || old.fontSize === "lg") state.fontSize = old.fontSize;
+          state.gradeStore.m3 = {
+            doneMap: (old.doneMap && typeof old.doneMap === "object") ? old.doneMap : {},
+            starredMap: (old.starredMap && typeof old.starredMap === "object") ? old.starredMap : {},
+            mistakes: (old.mistakes && typeof old.mistakes === "object") ? old.mistakes : {},
+            lastLesson: (old.lastLesson && typeof old.lastLesson === "object") ? old.lastLesson : null
+          };
+        }
+      }
     } catch (_) {}
+    bindActiveGradeBucket();
+    document.title = "الاختبارات المركزية — " + getGrade().shortName + " (ف1)";
   }
 
   function saveState() {
     try {
+      state.gradeStore[state.grade] = {
+        doneMap: state.doneMap,
+        starredMap: state.starredMap,
+        mistakes: state.mistakes,
+        lastLesson: state.lastLesson
+      };
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
+          grade: state.grade,
           skin: state.skin,
           fontSize: state.fontSize,
-          doneMap: state.doneMap,
-          starredMap: state.starredMap,
-          mistakes: state.mistakes,
-          lastLesson: state.lastLesson
+          gradeStore: state.gradeStore
         })
       );
     } catch (_) {}
@@ -113,11 +198,11 @@
   }
 
   function getSubject(subId) {
-    return SUBJECTS.find((s) => s.id === subId) || null;
+    return getSubjects().find((s) => s.id === subId) || null;
   }
 
   function getLessonInfo(lessonId) {
-    for (const s of SUBJECTS) {
+    for (const s of getSubjects()) {
       const l = s.lessons.find((item) => item.id === lessonId);
       if (l) return { subject: s, lesson: l };
     }
@@ -129,13 +214,16 @@
     return state.skin === "night" ? sub.accentDark : sub.accent;
   }
 
-  function getProgressStats() {
+  function getProgressStats(gradeId) {
+    const gId = gradeId || state.grade;
+    const subs = getSubjects(gId);
+    const dMap = (gId === state.grade) ? state.doneMap : ((state.gradeStore[gId] && state.gradeStore[gId].doneMap) || {});
     let total = 0;
     let done = 0;
-    for (const s of SUBJECTS) {
+    for (const s of subs) {
       total += s.lessons.length;
       for (const l of s.lessons) {
-        if (state.doneMap[l.id]) done++;
+        if (dMap[l.id]) done++;
       }
     }
     const pct = total ? Math.round((done / total) * 100) : 0;
@@ -201,12 +289,13 @@
   }
 
   function shareProgress() {
+    const grade = getGrade();
     const stats = getProgressStats();
     const lines = [
-      "📚 ملخص إنجازي في الاختبارات المركزية — ثالث متوسط (الفصل الأول)",
+      "📚 ملخص إنجازي في الاختبارات المركزية — " + grade.name + " (" + grade.term + ")",
       "التقدم العام: " + stats.done + " / " + stats.total + " درس (" + stats.pct + "%)"
     ];
-    for (const s of SUBJECTS) {
+    for (const s of getSubjects()) {
       const sd = s.lessons.filter((l) => !!state.doneMap[l.id]).length;
       const sp = Math.round((sd / s.lessons.length) * 100);
       lines.push("• " + s.shortName + ": " + sd + "/" + s.lessons.length + " (" + sp + "%)");
@@ -215,19 +304,19 @@
     const errCount = Object.keys(state.mistakes).length;
     lines.push("★ الدروس المهمة للمراجعة: " + starCount + " | أخطائي للتدريب: " + errCount);
     const baseUrl = window.location.origin + window.location.pathname;
-    shareOrCopy("تقدمي في الاختبارات المركزية — ثالث متوسط", lines.join("\n"), baseUrl);
+    shareOrCopy("تقدمي في الاختبارات المركزية — " + grade.shortName, lines.join("\n"), baseUrl);
   }
 
   function shareLesson(subId, lessonId) {
     const info = getLessonInfo(lessonId);
     if (!info) return;
     const baseUrl = window.location.origin + window.location.pathname;
-    const url = baseUrl + "#lesson=" + encodeURIComponent(subId + "-" + lessonId);
-    const text = "📖 درس للمراجعة (" + info.subject.shortName + "): " + info.lesson.t;
+    const url = baseUrl + "#lesson=" + encodeURIComponent(state.grade + "-" + subId + "-" + lessonId);
+    const text = "📖 درس للمراجعة (" + getGrade().shortName + " • " + info.subject.shortName + "): " + info.lesson.t;
     shareOrCopy(info.lesson.t, text, url);
   }
 
-  // === Deep Linking (#lesson=subId-lessonId) ===
+  // === Deep Linking (#lesson=<grade>-<subId>-<lessonId> & backward compatible #lesson=<subId>-<lessonId>) ===
   function jumpToLesson(subId, lessonId, updateHash) {
     const sub = getSubject(subId);
     if (!sub) return;
@@ -247,7 +336,7 @@
     saveState();
     if (updateHash) {
       try {
-        history.replaceState(null, "", "#lesson=" + encodeURIComponent(subId + "-" + lessonId));
+        history.replaceState(null, "", "#lesson=" + encodeURIComponent(state.grade + "-" + subId + "-" + lessonId));
       } catch (_) {}
     }
     render();
@@ -259,14 +348,37 @@
 
   function handleHashRoute() {
     const hash = window.location.hash || "";
-    const match = hash.match(/^#lesson=([a-z]+)-(.+)$/i);
-    if (!match) return false;
-    const subId = decodeURIComponent(match[1]);
-    const lessonId = decodeURIComponent(match[2]);
-    const sub = getSubject(subId);
-    if (sub && sub.lessons.some((l) => l.id === lessonId)) {
-      jumpToLesson(subId, lessonId, false);
-      return true;
+    if (!hash.startsWith("#lesson=")) return false;
+    const raw = decodeURIComponent(hash.slice("#lesson=".length));
+    // Format 1: <grade>-<subId>-<lessonId>
+    const mGrade = raw.match(/^(g3|g6|m3)-([a-z]+)-(.+)$/i);
+    if (mGrade) {
+      const gId = mGrade[1].toLowerCase();
+      const subId = mGrade[2];
+      const lessonId = mGrade[3];
+      if (GRADES[gId]) {
+        if (state.grade !== gId) switchGrade(gId, true);
+        const sub = getSubject(subId);
+        if (sub && sub.lessons.some((l) => l.id === lessonId)) {
+          jumpToLesson(subId, lessonId, false);
+          return true;
+        }
+      }
+    }
+    // Format 2 (legacy): <subId>-<lessonId>
+    const mLegacy = raw.match(/^([a-z]+)-(.+)$/i);
+    if (mLegacy) {
+      const subId = mLegacy[1];
+      const lessonId = mLegacy[2];
+      const searchOrder = [state.grade, ...GRADE_ORDER.filter((g) => g !== state.grade)];
+      for (const gId of searchOrder) {
+        const sub = getSubjects(gId).find((s) => s.id === subId);
+        if (sub && sub.lessons.some((l) => l.id === lessonId)) {
+          if (state.grade !== gId) switchGrade(gId, true);
+          jumpToLesson(subId, lessonId, false);
+          return true;
+        }
+      }
     }
     return false;
   }
@@ -274,7 +386,7 @@
   // === Question Bank & Mistakes (Features #1 & #2) ===
   function buildQuestionBank(subFilter) {
     const bank = [];
-    for (const s of SUBJECTS) {
+    for (const s of getSubjects()) {
       if (subFilter !== "all" && s.id !== subFilter) continue;
       for (const l of s.lessons) {
         if (l.q) {
@@ -291,7 +403,7 @@
         }
       }
     }
-    for (const ex of EXTRA_QUESTIONS) {
+    for (const ex of getExtraQuestions()) {
       if (subFilter !== "all" && ex.sub !== subFilter) continue;
       bank.push(ex);
     }
@@ -402,7 +514,7 @@
   // === Flashcards Logic (Feature #3) ===
   function initFlashcards(subFilter, doShuffle) {
     state.fcSub = subFilter;
-    let list = FLASHCARDS.filter((c) => subFilter === "all" || c.sub === subFilter).map((c) => c.id);
+    let list = getFlashcards().filter((c) => subFilter === "all" || c.sub === subFilter).map((c) => c.id);
     if (doShuffle) list = shuffleArray(list);
     state.fcOrder = list;
     state.fcIndex = 0;
@@ -446,12 +558,27 @@
     );
   }
 
+
+  function renderGradeBar() {
+    const chips = GRADE_ORDER.filter((id) => !!GRADES[id]).map((id) => {
+      const g = GRADES[id];
+      const active = state.grade === id ? " active" : "";
+      return '<button class="grade-chip' + active + '" data-action="grade" data-val="' + id + '">' + esc(g.icon || "📘") + ' ' + esc(g.shortName) + '</button>';
+    }).join("");
+    return (
+      '<div class="grade-bar no-print" role="region" aria-label="اختيار الصف الدراسي">' +
+        '<span class="grade-bar-label">🎓 الصف الدراسي المستهدف:</span>' +
+        '<div class="grade-chips">' + chips + '</div>' +
+      '</div>'
+    );
+  }
+
   function renderNav() {
     const errCount = Object.keys(state.mistakes).length;
     const starCount = Object.values(state.starredMap).filter(Boolean).length;
     const reviewTotal = errCount + starCount;
 
-    const subjectBtns = SUBJECTS.map((s) => {
+    const subjectBtns = getSubjects().map((s) => {
       const act = state.view === s.id ? " active" : "";
       return '<button class="nav-btn' + act + '" data-action="nav" data-val="' + s.id + '">' + esc(s.shortName) + '</button>';
     }).join("");
@@ -493,7 +620,7 @@
       );
     }
 
-    const subjectCards = SUBJECTS.map((s) => {
+    const subjectCards = getSubjects().map((s) => {
       const sDone = s.lessons.filter((l) => !!state.doneMap[l.id]).length;
       const sPct = Math.round((sDone / s.lessons.length) * 100);
       const col = getSubAccent(s);
@@ -513,17 +640,35 @@
       );
     }).join("");
 
+    const grade = getGrade();
+    const bankCount = buildQuestionBank("all").length;
+    const gradeCardsHtml = GRADE_ORDER.filter((id) => !!GRADES[id]).map((id) => {
+      const g = GRADES[id];
+      const gs = getProgressStats(id);
+      const act = state.grade === id ? " active" : "";
+      return (
+        '<article class="grade-card' + act + '" data-action="grade" data-val="' + id + '">' +
+          '<div class="grade-card-top">' +
+            '<span class="grade-card-title">' + esc(g.icon || "📘") + ' ' + esc(g.shortName) + '</span>' +
+            '<span class="grade-card-badge">' + esc(g.badge) + '</span>' +
+          '</div>' +
+          '<div class="grade-card-sub">' + esc(g.stage) + ' • ' + gs.done + '/' + gs.total + ' درس (' + gs.pct + '%)</div>' +
+          '<div class="mini-track"><div class="mini-fill" style="width:' + gs.pct + '%;background:var(--accent)"></div></div>' +
+        '</article>'
+      );
+    }).join("");
+
     return (
       '<section class="hero">' +
         '<div class="hero-top">' +
           '<div>' +
-            '<h1>الاختبارات المركزية — ثالث متوسط</h1>' +
-            '<p>الفصل الدراسي الأول • المرجع التفاعلي الشامل (لغتي، الرياضيات، العلوم، الإنجليزي) يعمل بدون إنترنت</p>' +
+            '<h1>' + esc(grade.icon || "🎓") + ' الاختبارات المركزية — ' + esc(grade.name) + '</h1>' +
+            '<p>' + esc(grade.term) + ' • ' + esc(grade.subtitle) + ' — يعمل بدون إنترنت</p>' +
           '</div>' +
         '</div>' +
         '<div class="progress-box">' +
           '<div class="progress-meta">' +
-            '<span>إنجاز المذاكرة الشامل</span>' +
+            '<span>إنجاز المذاكرة (' + esc(grade.shortName) + ')</span>' +
             '<span>' + stats.done + ' من ' + stats.total + ' درسًا (' + stats.pct + '%)</span>' +
           '</div>' +
           '<div class="progress-track"><div class="progress-fill" style="width:' + stats.pct + '%"></div></div>' +
@@ -534,13 +679,14 @@
           '<button class="hero-btn" data-action="nav" data-val="summary">📄 ملخص ليلة الاختبار</button>' +
         '</div>' +
       '</section>' +
+      '<section class="grade-grid no-print" aria-label="الصفوف المستهدفة">' + gradeCardsHtml + '</section>' +
       resumeHtml +
       '<div class="grid-2">' + subjectCards + '</div>' +
       '<section class="grid-4">' +
         '<div class="card tool-card" data-action="nav" data-val="exam">' +
           '<div class="tool-card-icon">⏱</div>' +
           '<div class="tool-card-title">الاختبار التجريبي بمؤقّت</div>' +
-          '<div class="tool-card-desc">محاكاة الاختبار المركزي (60 سؤالًا) مع تصحيح وتعليل فوري</div>' +
+          '<div class="tool-card-desc">محاكاة الاختبار المركزي (' + bankCount + ' سؤالًا) مع تصحيح وتعليل فوري</div>' +
         '</div>' +
         '<div class="card tool-card" data-action="nav" data-val="mistakes">' +
           '<div class="tool-card-icon">★</div>' +
@@ -550,7 +696,7 @@
         '<div class="card tool-card" data-action="nav" data-val="flashcards">' +
           '<div class="tool-card-icon">🃏</div>' +
           '<div class="tool-card-title">بطاقات الاستذكار السريعة</div>' +
-          '<div class="tool-card-desc">' + FLASHCARDS.length + ' بطاقة قابلة للقلب للقوانين والقواعد والمفردات</div>' +
+          '<div class="tool-card-desc">' + getFlashcards().length + ' بطاقة قابلة للقلب للقوانين والقواعد والمفردات</div>' +
         '</div>' +
         '<div class="card tool-card" data-action="nav" data-val="summary">' +
           '<div class="tool-card-icon">📄</div>' +
@@ -608,8 +754,9 @@
           }
 
           // SVG Diagram
-          if (l.v && typeof window.renderDiagram === "function") {
-            bodyHtml += window.renderDiagram(l.v, acc);
+          const diagKey = l.v || l.d;
+          if (diagKey && typeof window.renderDiagram === "function") {
+            bodyHtml += window.renderDiagram(diagKey, acc);
           }
 
           // English Vocab with TTS
@@ -780,7 +927,7 @@
               '<label style="display:block;font-weight:800;margin-bottom:6px">1) المادة:</label>' +
               '<div class="unit-pills">' +
                 '<button class="pill' + (cfg.sub === "all" ? " active" : "") + '" data-action="exam-cfg" data-k="sub" data-v="all">شامل (المواد الأربع)</button>' +
-                SUBJECTS.map((s) => '<button class="pill' + (cfg.sub === s.id ? " active" : "") + '" data-action="exam-cfg" data-k="sub" data-v="' + s.id + '">' + esc(s.shortName) + '</button>').join("") +
+                getSubjects().map((s) => '<button class="pill' + (cfg.sub === s.id ? " active" : "") + '" data-action="exam-cfg" data-k="sub" data-v="' + s.id + '">' + esc(s.shortName) + '</button>').join("") +
               '</div>' +
             '</div>' +
             '<div>' +
@@ -961,7 +1108,7 @@
   function renderFlashcards() {
     if (!state.fcOrder.length) initFlashcards(state.fcSub, false);
     const curId = state.fcOrder[state.fcIndex];
-    const card = FLASHCARDS.find((c) => c.id === curId) || FLASHCARDS[0];
+    const card = getFlashcards().find((c) => c.id === curId) || getFlashcards()[0];
     const subObj = getSubject(card.sub);
     const knownCount = state.fcOrder.filter((id) => !!state.fcKnown[id]).length;
     const isKnown = !!state.fcKnown[card.id];
@@ -974,9 +1121,9 @@
           '<span class="sub-badge">أُتقِنت في هذه الجلسة: ' + knownCount + ' / ' + state.fcOrder.length + '</span>' +
         '</div>' +
         '<div class="unit-pills">' +
-          '<button class="pill' + (state.fcSub === "all" ? " active" : "") + '" data-action="fc-sub" data-val="all">الكل (' + FLASHCARDS.length + ')</button>' +
-          SUBJECTS.map((s) => {
-            const cnt = FLASHCARDS.filter((c) => c.sub === s.id).length;
+          '<button class="pill' + (state.fcSub === "all" ? " active" : "") + '" data-action="fc-sub" data-val="all">الكل (' + getFlashcards().length + ')</button>' +
+          getSubjects().map((s) => {
+            const cnt = getFlashcards().filter((c) => c.sub === s.id).length;
             return '<button class="pill' + (state.fcSub === s.id ? " active" : "") + '" data-action="fc-sub" data-val="' + s.id + '">' + esc(s.shortName) + ' (' + cnt + ')</button>';
           }).join("") +
         '</div>' +
@@ -1011,7 +1158,7 @@
   function renderSummary() {
     const keys = state.summarySub === "all" ? ["lughati", "math", "science", "english"] : [state.summarySub];
     const blocksHtml = keys.map((k) => {
-      const sheet = NIGHT_SUMMARIES[k];
+      const sheet = getNightSummaries()[k];
       if (!sheet) return "";
       const secsHtml = sheet.sections.map((sec) => {
         let inner = "";
@@ -1047,7 +1194,7 @@
         '</div>' +
         '<div class="unit-pills" style="margin-bottom:0">' +
           '<button class="pill' + (state.summarySub === "all" ? " active" : "") + '" data-action="summary-sub" data-val="all">جميع المواد</button>' +
-          SUBJECTS.map((s) => '<button class="pill' + (state.summarySub === s.id ? " active" : "") + '" data-action="summary-sub" data-val="' + s.id + '">' + esc(s.shortName) + '</button>').join("") +
+          getSubjects().map((s) => '<button class="pill' + (state.summarySub === s.id ? " active" : "") + '" data-action="summary-sub" data-val="' + s.id + '">' + esc(s.shortName) + '</button>').join("") +
         '</div>' +
       '</section>' +
       blocksHtml
@@ -1074,6 +1221,7 @@
     app.innerHTML =
       '<div class="app-shell">' +
         renderTopBar() +
+        renderGradeBar() +
         renderNav() +
         '<main>' + mainHtml + '</main>' +
       '</div>';
@@ -1103,6 +1251,11 @@
     if (action === "speak") {
       e.stopPropagation();
       speakEnglish(target.dataset.text, target);
+      return;
+    }
+
+    if (action === "grade") {
+      switchGrade(target.dataset.val, false);
       return;
     }
 

@@ -1016,3 +1016,119 @@ table.data-table tr:nth-child(even) td {
   .fc-card { min-height: 270px; }
   .top-bar { padding: 8px 10px; }
 }
+
+
+/* === Multi-Grade Switcher & Cards === */
+.grade-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(0, 0, 0, 0.04));
+}
+.grade-bar-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--sub);
+}
+.grade-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.grade-chip {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--soft);
+  color: var(--text);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.grade-chip:hover {
+  border-color: var(--accent);
+}
+.grade-chip.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: transparent;
+}
+.grade-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.grade-card {
+  cursor: pointer;
+  padding: 13px 14px;
+  border-radius: 15px;
+  border: 1.5px solid var(--border);
+  background: var(--card);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.grade-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+.grade-card.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.grade-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.grade-card-title {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.grade-card-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--sub);
+}
+.grade-card.active .grade-card-badge {
+  background: var(--accent);
+  color: #fff;
+}
+.grade-card-sub {
+  font-size: 0.78rem;
+  color: var(--sub);
+  line-height: 1.45;
+}
+@media (max-width: 720px) {
+  .grade-grid {
+    grid-template-columns: 1fr;
+  }
+  .grade-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .grade-chips {
+    justify-content: space-between;
+  }
+  .grade-chip {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+}
