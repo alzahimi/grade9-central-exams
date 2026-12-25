@@ -1026,6 +1026,7 @@
               '</div>' +
             '</div>' +
           '</div>' +
+          ((auth.profile && auth.profile.is_admin) ? '<button type="button" class="btn btn-sm adm-entry-btn" data-action="nav" data-val="admin">🛡️ الإدارة</button>' : '') +
           '<button type="button" class="btn btn-soft btn-sm" data-action="account-open">⚙️ حسابي</button>' +
         '</div>'
       );
@@ -1375,6 +1376,12 @@
     renderAccountModal: renderAccountModal,
     bindDomEvents: bindDomEvents,
     handleAction: handleAction,
-    syncCloudProgress: syncCloudProgress
+    syncCloudProgress: syncCloudProgress,
+    isAdmin: function () {
+      return !!(auth.user && auth.profile && auth.profile.is_admin === true);
+    },
+    getClient: function () {
+      return initClient();
+    }
   };
 })();

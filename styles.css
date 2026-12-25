@@ -1654,3 +1654,83 @@ table.data-table tr:nth-child(even) td {
   color: var(--bad);
   border-color: var(--bad);
 }
+
+/* === Admin Dashboard === */
+.profile-bar > .btn, .adm-entry-btn { flex-shrink: 0; }
+.adm-entry-btn {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  border: 1px solid var(--accent-fill);
+  font-weight: 800;
+}
+.adm-wrap { display: flex; flex-direction: column; gap: 12px; }
+.adm-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  background: var(--hero-bg); color: var(--hero-text);
+  border-radius: 18px; padding: 16px 18px; box-shadow: var(--shadow-lg);
+}
+.adm-header h2 { margin: 0 0 4px; font-size: 1.25rem; }
+.adm-header p { margin: 0; font-size: 0.84rem; color: var(--hero-sub); }
+.adm-header-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.adm-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.adm-stat {
+  background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+  padding: 12px 10px; text-align: center; box-shadow: var(--shadow);
+}
+.adm-stat.is-warm { border-color: var(--warm); background: var(--warn-soft); }
+.adm-stat-ico { font-size: 1.3rem; }
+.adm-stat-val { font-size: 1.45rem; font-weight: 900; color: var(--accent); line-height: 1.3; }
+.adm-stat.is-warm .adm-stat-val { color: var(--warm); }
+.adm-stat-lbl { font-size: 0.76rem; color: var(--sub); font-weight: 700; }
+.adm-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+  padding: 14px; box-shadow: var(--shadow);
+}
+.adm-card-title {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  font-weight: 800; margin-bottom: 10px; color: var(--text);
+}
+.adm-fresh { border-color: var(--accent); background: var(--accent-soft); }
+.adm-muted { color: var(--sub); font-size: 0.76rem; font-weight: 600; }
+.adm-grade-row { display: grid; grid-template-columns: 100px 1fr 90px; align-items: center; gap: 8px; margin: 6px 0; font-size: 0.84rem; }
+.adm-grade-name { font-weight: 700; }
+.adm-grade-track { height: 10px; background: var(--track); border-radius: 999px; overflow: hidden; }
+.adm-grade-fill { display: block; height: 100%; background: var(--accent-fill); border-radius: 999px; }
+.adm-grade-fill.adm-g-g6 { background: var(--warm); }
+.adm-grade-fill.adm-g-m3 { background: #4f7cc9; }
+.adm-grade-val { text-align: left; font-weight: 800; }
+.adm-tabs { display: flex; gap: 8px; background: var(--soft); padding: 5px; border-radius: 14px; }
+.adm-tab {
+  flex: 1; border: none; background: transparent; color: var(--sub);
+  font: inherit; font-weight: 800; padding: 10px 8px; border-radius: 10px; cursor: pointer;
+}
+.adm-tab.active { background: var(--card); color: var(--accent); box-shadow: var(--shadow); }
+.adm-gen-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; margin-top: 8px; }
+.adm-prefix { width: 130px; }
+.adm-gen-btn { margin-top: 12px; width: 100%; }
+.adm-code-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 0; border-top: 1px dashed var(--border);
+}
+.adm-code-row.is-used { opacity: 0.85; }
+.adm-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 800; font-size: 1.02rem; letter-spacing: 1px; color: var(--accent); }
+.adm-code-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.adm-wa { background: #1fa855; color: #fff; border: 1px solid #1fa855; text-decoration: none; }
+.adm-used-by { font-size: 0.8rem; margin-top: 2px; }
+.adm-empty { text-align: center; color: var(--sub); padding: 14px 6px; }
+.adm-filters { margin-top: 10px; }
+.adm-users { display: flex; flex-direction: column; gap: 8px; }
+.adm-user {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px;
+}
+.adm-user.is-premium { border-color: var(--warm); }
+.adm-user-main { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.adm-user-info { min-width: 0; }
+.adm-user-name { font-weight: 800; }
+.adm-user-actions { display: flex; gap: 6px; }
+.p-badge.is-admin { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
+@media (max-width: 640px) {
+  .adm-stats { grid-template-columns: repeat(2, 1fr); }
+  .adm-grade-row { grid-template-columns: 86px 1fr 74px; }
+}

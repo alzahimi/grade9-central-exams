@@ -1303,6 +1303,9 @@
     else if (state.view === "summary") mainHtml = renderSummary();
     else if (state.view === "leaderboard") {
       mainHtml = window.AuthApp ? window.AuthApp.renderLeaderboardView() : renderHome();
+    } else if (state.view === "admin") {
+      const adminOk = window.AuthApp && typeof window.AuthApp.isAdmin === "function" && window.AuthApp.isAdmin();
+      mainHtml = (adminOk && window.AdminApp) ? window.AdminApp.renderAdminView() : renderHome();
     } else {
       const sub = getSubject(state.view);
       mainHtml = sub ? renderSubject(sub) : renderHome();
@@ -1322,6 +1325,7 @@
       modalHtml;
 
     if (window.AuthApp) window.AuthApp.bindDomEvents();
+    if (window.AdminApp) window.AdminApp.bindDomEvents();
 
     // Restore focus on search input if user was typing
     const searchEl = document.getElementById("subject-search");
@@ -1346,6 +1350,10 @@
     const action = target.dataset.action;
 
     if (window.AuthApp && window.AuthApp.handleAction(action, target, e)) {
+      return;
+    }
+
+    if (window.AdminApp && window.AdminApp.handleAction(action, target, e)) {
       return;
     }
 
@@ -1382,6 +1390,7 @@
       state.query = "";
       if (nextView === "flashcards" && !state.fcOrder.length) initFlashcards("all", false);
       if (nextView === "leaderboard" && window.AuthApp) window.AuthApp.onOpenLeaderboard();
+      if (nextView === "admin" && window.AdminApp && window.AuthApp && window.AuthApp.isAdmin && window.AuthApp.isAdmin()) window.AdminApp.onOpen();
       render();
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
@@ -1628,6 +1637,13 @@
       applyCloudProgress: applyCloudProgress,
       setGrade: switchGrade,
       getSkin: function () { return state.skin; }
+    });
+  }
+  if (window.AdminApp) {
+    window.AdminApp.init({
+      render: render,
+      showToast: showToast,
+      goHome: function () { state.view = "home"; render(); }
     });
   }
   if (!handleHashRoute()) {
