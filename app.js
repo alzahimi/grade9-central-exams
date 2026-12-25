@@ -516,7 +516,7 @@
     let questions = [];
     if (sub === "all") {
       const subs = getSubjects();
-      const bySub = subs.map((s) => rawBank.filter((q) => q.subId === s.id));
+      const bySub = subs.map((s) => rawBank.filter((q) => (q.sub || q.subId) === s.id));
       if (count === "all") {
         bySub.forEach((arr) => { questions = questions.concat(arr); });
       } else {
@@ -540,6 +540,9 @@
         });
       }
     } else {
+      questions = rawBank.slice(0, total);
+    }
+    if (!questions.length && rawBank.length) {
       questions = rawBank.slice(0, total);
     }
     const remainingSec = Number(minutes) > 0 ? Number(minutes) * 60 : 0;

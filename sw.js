@@ -1,5 +1,5 @@
 /* Service Worker — الاختبارات المركزية ونافس (النسخة السحابية PWA v8) */
-const CACHE_NAME = "central-exams-all-grades-pwa-v9";
+const CACHE_NAME = "central-exams-all-grades-pwa-v10";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
