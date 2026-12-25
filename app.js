@@ -511,9 +511,37 @@
   function startMockExam() {
     stopExamTimer();
     const { sub, count, minutes } = state.examConfig;
-    const bank = shuffleArray(buildQuestionBank(sub));
-    const total = count === "all" ? bank.length : Math.min(Number(count) || 10, bank.length);
-    const questions = bank.slice(0, total);
+    const rawBank = buildQuestionBank(sub);
+    const total = count === "all" ? rawBank.length : Math.min(Number(count) || 10, rawBank.length);
+    let questions = [];
+    if (sub === "all") {
+      const subs = getSubjects();
+      const bySub = subs.map((s) => rawBank.filter((q) => q.subId === s.id));
+      if (count === "all") {
+        bySub.forEach((arr) => { questions = questions.concat(arr); });
+      } else {
+        const quotas = bySub.map(() => 0);
+        let remaining = total;
+        let round = 0;
+        while (remaining > 0 && round < 100) {
+          let progressed = false;
+          for (let i = 0; i < bySub.length && remaining > 0; i++) {
+            if (quotas[i] < bySub[i].length) {
+              quotas[i]++;
+              remaining--;
+              progressed = true;
+            }
+          }
+          if (!progressed) break;
+          round++;
+        }
+        bySub.forEach((arr, i) => {
+          questions = questions.concat(arr.slice(0, quotas[i]));
+        });
+      }
+    } else {
+      questions = rawBank.slice(0, total);
+    }
     const remainingSec = Number(minutes) > 0 ? Number(minutes) * 60 : 0;
 
     state.examSession = {
@@ -1008,7 +1036,7 @@
             '<div>' +
               '<label style="display:block;font-weight:800;margin-bottom:6px">1) المادة:</label>' +
               '<div class="unit-pills">' +
-                '<button class="pill' + (cfg.sub === "all" ? " active" : "") + '" data-action="exam-cfg" data-k="sub" data-v="all">شامل (المواد الأربع)</button>' +
+                '<button class="pill' + (cfg.sub === "all" ? " active" : "") + '" data-action="exam-cfg" data-k="sub" data-v="all">' + (getSubjects().length === 2 ? 'شامل (المادتين)' : getSubjects().length === 4 ? 'شامل (المواد الأربع)' : 'شامل (' + getSubjects().length + ' مواد)') + '</button>' +
                 getSubjects().map((s) => '<button class="pill' + (cfg.sub === s.id ? " active" : "") + '" data-action="exam-cfg" data-k="sub" data-v="' + s.id + '">' + esc(s.shortName) + '</button>').join("") +
               '</div>' +
             '</div>' +
