@@ -216,6 +216,38 @@
           hooks.render();
         } else if (session && session.user) {
           auth.user = session.user;
+          if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
+            let pending = null;
+            try {
+              const rawP = window.localStorage.getItem("central_exams_pending_signup_v1");
+              if (rawP) pending = JSON.parse(rawP);
+            } catch (_) {}
+            if (pending && (!pending.email || pending.email === (session.user.email || "").toLowerCase())) {
+              const row = {
+                id: session.user.id,
+                username: pending.username || (session.user.email || "طالب").split("@")[0],
+                email: session.user.email || pending.email || "",
+                grade: GRADE_LABELS[pending.grade] ? pending.grade : "m3",
+                gender: pending.gender === "male" ? "male" : "female",
+                avatar: pending.avatar || "star",
+                updated_at: new Date().toISOString()
+              };
+              const { data: upData } = await sb.from("profiles").upsert(row, { onConflict: "id" }).select("*").maybeSingle();
+              auth.profile = upData || row;
+              saveProfileCache(auth.profile);
+              try { window.localStorage.removeItem("central_exams_pending_signup_v1"); } catch (_) {}
+            } else if (!auth.profile) {
+              const prof = await fetchProfile(session.user.id);
+              if (prof) {
+                auth.profile = prof;
+                saveProfileCache(prof);
+              }
+            }
+            auth.guest = false;
+            try { window.localStorage.removeItem(GUEST_KEY); } catch (_) {}
+            if (auth.profile && hooks.onSignedIn) hooks.onSignedIn(auth.profile);
+            hooks.render();
+          }
         }
       });
     } catch (_) {}
@@ -303,10 +335,25 @@
     auth.busy = true;
     hooks.render();
     try {
+      if (auth.tab === "signup") {
+        try {
+          window.localStorage.setItem("central_exams_pending_signup_v1", JSON.stringify({
+            email: email,
+            username: (auth.form.username || "").trim(),
+            grade: auth.form.grade || "m3",
+            gender: auth.form.gender || "female",
+            avatar: auth.form.avatar || "star"
+          }));
+        } catch (_) {}
+      }
+      const redirectUrl = (window.location.origin && window.location.origin !== "null")
+        ? (window.location.origin + window.location.pathname)
+        : undefined;
       const { error } = await sb.auth.signInWithOtp({
         email: email,
         options: {
-          shouldCreateUser: auth.tab === "signup"
+          shouldCreateUser: auth.tab === "signup",
+          emailRedirectTo: redirectUrl
         }
       });
       if (error) {
@@ -321,7 +368,7 @@
       } else {
         auth.otpStage = "verify";
         auth.form.otp = "";
-        auth.info = "تم إرسال رمز التفعيل إلى " + email + " — تفقد بريدك الوارد (أو الرسائل غير المرغوب فيها).";
+        auth.info = "تم إرسال رسالة التفعيل إلى " + email + " — افتح الرابط داخل الرسالة للدخول مباشرة (أو أدخل الرمز الرقمي أدناه إن ظهر).";
       }
     } catch (err) {
       auth.error = "حدث خطأ في الاتصال بالإنترنت. حاول مجددًا أو تصفّح كضيف.";
