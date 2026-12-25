@@ -48,7 +48,7 @@
       grade: "m3",
       gender: "female",
       avatar: "star",
-      code: ""
+      code: "", newPassword: ""
     },
     lb: {
       grade: "all",
@@ -689,39 +689,81 @@
     auth.modalMsg = "";
     const uname = (auth.editForm.username || "").trim();
     if (uname.length < 2 || uname.length > 24) {
-      auth.modalErr = "يجب أن يكون اسم المستخدم بين حرفين و24 حرفًا.";
+      auth.modalErr = "يرجى كتابة اسم المستخدم (من حرفين إلى 24 حرفًا).";
       hooks.render();
       return;
     }
     initClient();
     if (!sb || !auth.user) {
-      auth.modalErr = "لا يوجد اتصال بالسحابة حاليًا.";
+      auth.modalErr = "لا يوجد اتصال بالخادم حاليًا.";
       hooks.render();
       return;
     }
     auth.modalBusy = true;
     hooks.render();
     try {
+      const grade = GRADE_LABELS[auth.editForm.grade] ? auth.editForm.grade : "m3";
+      const gender = auth.editForm.gender === "male" ? "male" : "female";
+      const avatar = auth.editForm.avatar || "star";
+      const row = {
+        id: auth.user.id,
+        email: auth.user.email || (auth.profile && auth.profile.email) || "",
+        username: uname,
+        grade: grade,
+        gender: gender,
+        avatar: avatar,
+        updated_at: new Date().toISOString()
+      };
       const { data, error } = await sb
         .from("profiles")
-        .update({
-          username: uname,
-          grade: auth.editForm.grade,
-          gender: auth.editForm.gender,
-          avatar: auth.editForm.avatar,
-          updated_at: new Date().toISOString()
-        })
-        .eq("id", auth.user.id)
-        .select()
-        .single();
-      if (error) throw error;
-      auth.profile = data;
-      saveProfileCache(data);
-      if (hooks.setGrade) hooks.setGrade(data.grade, true);
-      auth.modalMsg = "تم حفظ تعديلات ملفك الشخصي بنجاح ✓";
-      hooks.showToast("تم تحديث ملفك الشخصي ✓");
-    } catch (err) {
-      auth.modalErr = "تعذّر حفظ التعديلات: " + (err && err.message ? err.message : "خطأ في الاتصال");
+        .upsert(row, { onConflict: "id" })
+        .select("*")
+        .maybeSingle();
+      if (error) {
+        auth.modalErr = "تعذّر حفظ التعديلات: " + error.message;
+      } else {
+        auth.profile = data || Object.assign({}, auth.profile || {}, row);
+        saveProfileCache(auth.profile);
+        if (hooks.setGrade) hooks.setGrade(grade, true);
+        auth.modalMsg = "✓ تم حفظ بياناتك والأفاتار بنجاح!";
+        hooks.showToast("تم حفظ التعديلات ✓");
+      }
+    } catch (_) {
+      auth.modalErr = "حدث خطأ أثناء الاتصال بالخادم.";
+    } finally {
+      auth.modalBusy = false;
+      hooks.render();
+    }
+  }
+
+  async function handleChangePasswordFromModal() {
+    auth.modalErr = "";
+    auth.modalMsg = "";
+    const np = String(auth.editForm.newPassword || "");
+    if (np.length < 6) {
+      auth.modalErr = "كلمة المرور الجديدة يجب أن تكون 6 أحرف أو أرقام على الأقل.";
+      hooks.render();
+      return;
+    }
+    initClient();
+    if (!sb || !auth.user) {
+      auth.modalErr = "يجب تسجيل الدخول أولًا لتغيير كلمة المرور.";
+      hooks.render();
+      return;
+    }
+    auth.modalBusy = true;
+    hooks.render();
+    try {
+      const { error } = await sb.auth.updateUser({ password: np });
+      if (error) {
+        auth.modalErr = "تعذّر تحديث كلمة المرور: " + error.message;
+      } else {
+        auth.editForm.newPassword = "";
+        auth.modalMsg = "🔐 تم تعيين كلمة المرور الجديدة بنجاح! يمكنك استخدامها في تسجيل الدخول من أي جهاز.";
+        hooks.showToast("تم حفظ كلمة المرور الجديدة ✓");
+      }
+    } catch (_) {
+      auth.modalErr = "حدث خطأ أثناء الاتصال بالخادم.";
     } finally {
       auth.modalBusy = false;
       hooks.render();
@@ -1158,6 +1200,13 @@
               '<button type="button" class="btn btn-soft is-danger" data-action="account-signout">🚪 تسجيل الخروج</button>' +
             '</div>' +
           '</form>' +
+          '<div class="modal-section">' +
+            '<h4>🔐 تعيين أو تغيير كلمة المرور</h4>' +
+            '<div class="redeem-row">' +
+              '<input id="acc-new-pass" type="password" autocomplete="new-password" minlength="6" placeholder="كلمة المرور الجديدة (6 أحرف فأكثر)" value="' + esc(ef.newPassword || "") + '" class="auth-input" dir="ltr" />' +
+              '<button type="button" class="btn btn-soft" data-action="account-set-pass" ' + (auth.modalBusy ? 'disabled' : '') + '>حفظ كلمة المرور</button>' +
+            '</div>' +
+          '</div>' +
         '</div>' +
       '</div>'
     );
@@ -1178,6 +1227,7 @@
     bindVal("auth-otp", auth.form, "otp");
     bindVal("acc-username", auth.editForm, "username");
     bindVal("acc-code", auth.editForm, "code");
+    bindVal("acc-new-pass", auth.editForm, "newPassword");
 
     const sendForm = document.getElementById("auth-send-form");
     if (sendForm) {
@@ -1285,6 +1335,10 @@
     }
     if (action === "account-redeem") {
       redeemCode();
+      return true;
+    }
+    if (action === "account-set-pass") {
+      handleChangePasswordFromModal();
       return true;
     }
     if (action === "account-signout") {
