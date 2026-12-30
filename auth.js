@@ -48,7 +48,7 @@
       grade: "m3",
       gender: "female",
       avatar: "star",
-      code: "", newPassword: ""
+      newPassword: ""
     },
     lb: {
       grade: "all",
@@ -111,21 +111,6 @@
       if (val) localStorage.setItem(GUEST_KEY, "1");
       else localStorage.removeItem(GUEST_KEY);
     } catch (_) {}
-  }
-
-  function isPremiumActive(p) {
-    if (!p || !p.is_premium) return false;
-    if (!p.premium_until) return true;
-    return new Date(p.premium_until).getTime() > Date.now();
-  }
-
-  function formatArabicDate(iso) {
-    if (!iso) return "";
-    try {
-      return new Date(iso).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" });
-    } catch (_) {
-      return String(iso).slice(0, 10);
-    }
   }
 
   function renderAvatarSafe(id, size) {
@@ -583,8 +568,7 @@
             avatar: auth.form.avatar,
             completed_lessons: 0,
             quiz_points: 0,
-            total_score: 0,
-            is_premium: false
+            total_score: 0
           };
           saveProfileCache(auth.profile);
           if (hooks.setGrade) hooks.setGrade(auth.form.grade, true);
@@ -603,7 +587,7 @@
               avatar: "star"
             });
           } catch (_) {
-            prof = { id: data.user.id, username: fallbackName, email: email, grade: "m3", gender: "female", avatar: "star", is_premium: false };
+            prof = { id: data.user.id, username: fallbackName, email: email, grade: "m3", gender: "female", avatar: "star" };
             auth.profile = prof;
           }
         }
@@ -675,8 +659,7 @@
       username: p.username || "",
       grade: p.grade || "m3",
       gender: p.gender || "female",
-      avatar: p.avatar || "star",
-      code: ""
+      avatar: p.avatar || "star"
     };
     auth.modalErr = "";
     auth.modalMsg = "";
@@ -761,43 +744,6 @@
         auth.editForm.newPassword = "";
         auth.modalMsg = "🔐 تم تعيين كلمة المرور الجديدة بنجاح! يمكنك استخدامها في تسجيل الدخول من أي جهاز.";
         hooks.showToast("تم حفظ كلمة المرور الجديدة ✓");
-      }
-    } catch (_) {
-      auth.modalErr = "حدث خطأ أثناء الاتصال بالخادم.";
-    } finally {
-      auth.modalBusy = false;
-      hooks.render();
-    }
-  }
-
-  async function redeemCode() {
-    auth.modalErr = "";
-    auth.modalMsg = "";
-    const code = (auth.editForm.code || "").trim().toUpperCase();
-    if (!code) {
-      auth.modalErr = "يرجى إدخال كود التفعيل أولًا (مثال: TEST-2026-01).";
-      hooks.render();
-      return;
-    }
-    initClient();
-    if (!sb || !auth.user) {
-      auth.modalErr = "يجب تسجيل الدخول أولًا لتفعيل الكود.";
-      hooks.render();
-      return;
-    }
-    auth.modalBusy = true;
-    hooks.render();
-    try {
-      const { data, error } = await sb.rpc("redeem_activation_code", { p_code: code });
-      if (error) {
-        auth.modalErr = "تعذّر التحقق من الكود (تأكد من تشغيل supabase-schema.sql).";
-      } else if (data && data.ok) {
-        await fetchProfile(auth.user.id);
-        auth.editForm.code = "";
-        auth.modalMsg = "🎉 تم تفعيل «" + (data.plan_label || "الاشتراك") + "» بنجاح حتى " + formatArabicDate(data.premium_until) + "!";
-        hooks.showToast("تم تفعيل اشتراكك بنجاح ★");
-      } else {
-        auth.modalErr = (data && data.error) || "كود التفعيل غير صالح.";
       }
     } catch (_) {
       auth.modalErr = "حدث خطأ أثناء الاتصال بالخادم.";
@@ -986,6 +932,7 @@
           '<span class="welcome-kicker">✨ طريقك الأسرع للدرجة الكاملة</span>' +
           '<h1>استعدّ بثقة للاختبارات المركزية ونافس وتصدّر لوحة الشرف!</h1>' +
           '<p>شروحات مبسّطة، رسومات توضيحية، بطاقات استذكار، اختبارات محاكاة بمؤقّت، وحفظ تلقائي لإنجازك عبر جميع أجهزتك.</p>' +
+          '<p class="welcome-free">الموقع مجاني بالكامل لجميع الطلاب والطالبات</p>' +
           '<div class="welcome-stats">' +
             '<span class="w-stat">🎓 3 صفوف دراسية</span>' +
             '<span class="w-stat">📚 10 مواد مركزية</span>' +
@@ -1011,8 +958,7 @@
 
   function renderProfileBar() {
     if (auth.user) {
-      const p = auth.profile || { username: auth.user.email || "طالب متميز", grade: "m3", avatar: "star", is_premium: false, total_score: 0 };
-      const prem = isPremiumActive(p);
+      const p = auth.profile || { username: auth.user.email || "طالب متميز", grade: "m3", avatar: "star", total_score: 0 };
       return (
         '<div class="profile-bar no-print">' +
           '<div class="profile-bar-info">' +
@@ -1021,7 +967,6 @@
               '<div class="profile-bar-name">' + esc(p.username) + '</div>' +
               '<div class="profile-bar-meta">' +
                 '<span class="p-badge">' + esc(GRADE_LABELS[p.grade] || "ثالث متوسط") + '</span>' +
-                '<span class="p-badge ' + (prem ? 'is-premium' : '') + '">' + (prem ? '★ مشترك' : 'مجاني') + '</span>' +
                 (p.total_score != null ? '<span class="p-badge is-pts">⚡ ' + Number(p.total_score || 0) + ' نقطة</span>' : '') +
               '</div>' +
             '</div>' +
@@ -1091,7 +1036,6 @@
                   '<div class="lb-name">' +
                     esc(row.username) +
                     (isMe ? ' <span class="p-badge is-me-tag">أنت</span>' : '') +
-                    (row.is_premium ? ' <span class="p-badge is-premium">★ مشترك</span>' : '') +
                   '</div>' +
                   '<div class="lb-sub">' +
                     esc(GRADE_LABELS[row.grade] || row.grade) +
@@ -1132,7 +1076,6 @@
   function renderAccountModal() {
     if (!auth.modalOpen || !auth.user) return "";
     const p = auth.profile || {};
-    const prem = isPremiumActive(p);
     const ef = auth.editForm;
 
     return (
@@ -1142,28 +1085,11 @@
             '<div style="display:flex;align-items:center;gap:10px">' +
               renderAvatarSafe(ef.avatar, 44) +
               '<div>' +
-                '<h3>حسابي واشتراكي</h3>' +
+                '<h3>حسابي</h3>' +
                 '<div class="modal-email" dir="ltr">' + esc(auth.user.email || p.email || "") + '</div>' +
               '</div>' +
             '</div>' +
             '<button type="button" class="btn btn-soft btn-sm" data-action="account-close">✕</button>' +
-          '</div>' +
-
-          '<div class="sub-status-box ' + (prem ? 'is-premium' : '') + '">' +
-            '<div>' +
-              '<div class="sub-status-title">' + (prem ? '★ اشتراكك فعّال (مشترك مميز)' : 'الباقة الحالية: مجاني') + '</div>' +
-              '<div class="sub-status-sub">' +
-                (prem && p.premium_until ? 'سارٍ حتى: ' + formatArabicDate(p.premium_until) : 'أدخل كود تفعيل الاشتراك أدناه للحصول على شارة ★ مشترك وفتح جميع المزايا.') +
-              '</div>' +
-            '</div>' +
-          '</div>' +
-
-          '<div class="modal-section">' +
-            '<h4>🎟️ تفعيل كود اشتراك</h4>' +
-            '<div class="redeem-row">' +
-              '<input id="acc-code" type="text" placeholder="أدخل الكود (مثال: TEST-2026-01)" value="' + esc(ef.code) + '" class="auth-input" dir="ltr" />' +
-              '<button type="button" class="btn btn-warm" data-action="account-redeem" ' + (auth.modalBusy ? 'disabled' : '') + '>تفعيل</button>' +
-            '</div>' +
           '</div>' +
 
           (auth.modalErr ? '<div class="auth-alert is-err">⚠️ ' + esc(auth.modalErr) + '</div>' : '') +
@@ -1203,7 +1129,7 @@
           '</form>' +
           '<div class="modal-section">' +
             '<h4>🔐 تعيين أو تغيير كلمة المرور</h4>' +
-            '<div class="redeem-row">' +
+            '<div class="password-row">' +
               '<input id="acc-new-pass" type="password" autocomplete="new-password" minlength="6" placeholder="كلمة المرور الجديدة (6 أحرف فأكثر)" value="' + esc(ef.newPassword || "") + '" class="auth-input" dir="ltr" />' +
               '<button type="button" class="btn btn-soft" data-action="account-set-pass" ' + (auth.modalBusy ? 'disabled' : '') + '>حفظ كلمة المرور</button>' +
             '</div>' +
@@ -1227,7 +1153,6 @@
     bindVal("auth-new-pass", auth.form, "newPassword");
     bindVal("auth-otp", auth.form, "otp");
     bindVal("acc-username", auth.editForm, "username");
-    bindVal("acc-code", auth.editForm, "code");
     bindVal("acc-new-pass", auth.editForm, "newPassword");
 
     const sendForm = document.getElementById("auth-send-form");
@@ -1332,10 +1257,6 @@
     if (action === "acc-avatar") {
       auth.editForm.avatar = target.dataset.val;
       hooks.render();
-      return true;
-    }
-    if (action === "account-redeem") {
-      redeemCode();
       return true;
     }
     if (action === "account-set-pass") {
