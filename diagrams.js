@@ -645,6 +645,315 @@
       );
     }
 
+
+    if (kind === "g4_place_value") {
+      const periods = [
+        { title: "دورة الملايين", cols: ["مئات", "عشرات", "آحاد"], vals: ["", "", "4"], x: 16, bg: warnSoft, st: warm },
+        { title: "دورة الألوف", cols: ["مئات", "عشرات", "آحاد"], vals: ["5", "2", "8"], x: 164, bg: accSoft, st: acc },
+        { title: "دورة الواحدات", cols: ["مئات", "عشرات", "آحاد"], vals: ["3", "1", "0"], x: 312, bg: okSoft, st: ok }
+      ];
+      const boxes = periods.map((p) => {
+        const cells = p.cols.map((c, i) => {
+          const cx = p.x + i * 44;
+          return '<rect x="' + cx + '" y="42" width="44" height="24" fill="' + card + '" stroke="' + p.st + '" stroke-width="1"/>' +
+            '<text x="' + (cx + 22) + '" y="58" font-size="10" fill="' + muted + '" text-anchor="middle">' + c + '</text>' +
+            '<rect x="' + cx + '" y="66" width="44" height="36" fill="' + svgBg + '" stroke="' + p.st + '" stroke-width="1"/>' +
+            '<text x="' + (cx + 22) + '" y="90" font-size="16" font-weight="800" fill="' + fg + '" text-anchor="middle">' + p.vals[i] + '</text>';
+        }).join("");
+        return '<rect x="' + p.x + '" y="14" width="132" height="28" rx="6" fill="' + p.bg + '" stroke="' + p.st + '" stroke-width="1.5"/>' +
+          '<text x="' + (p.x + 66) + '" y="32" font-size="12" font-weight="800" fill="' + p.st + '" text-anchor="middle">' + p.title + '</text>' +
+          cells;
+      }).join("");
+      return wrap(
+        '<svg viewBox="0 0 460 118" width="100%" style="max-width:480px;display:block;margin:0 auto">' + boxes + '</svg>',
+        "جدول المنازل للعدد 4,528,310: ثلاث دورات وكل دورة من 3 منازل",
+        "ltr"
+      );
+    }
+
+    if (kind === "g4_rounding_line") {
+      return wrap(
+        '<svg viewBox="0 0 440 120" width="100%" style="max-width:460px;display:block;margin:0 auto">' +
+          '<line x1="40" y1="68" x2="400" y2="68" stroke="' + fg + '" stroke-width="2"/>' +
+          '<line x1="60" y1="58" x2="60" y2="78" stroke="' + muted + '" stroke-width="2"/>' +
+          '<line x1="220" y1="56" x2="220" y2="80" stroke="' + warm + '" stroke-width="2.5"/>' +
+          '<line x1="380" y1="58" x2="380" y2="78" stroke="' + ok + '" stroke-width="2.5"/>' +
+          '<text x="60" y="98" font-size="12" font-weight="700" fill="' + fg + '" text-anchor="middle">37,000</text>' +
+          '<text x="220" y="98" font-size="12" font-weight="700" fill="' + warm + '" text-anchor="middle">37,500 (المنتصف)</text>' +
+          '<text x="380" y="98" font-size="12" font-weight="800" fill="' + ok + '" text-anchor="middle">38,000</text>' +
+          '<circle cx="265" cy="68" r="7" fill="' + acc + '"/>' +
+          '<text x="265" y="42" font-size="12" font-weight="800" fill="' + acc + '" text-anchor="middle">37,642</text>' +
+          '<path d="M 275 56 Q 325 36 372 56" fill="none" stroke="' + ok + '" stroke-width="2" stroke-dasharray="4,3"/>' +
+          '<polygon points="376,58 366,53 369,62" fill="' + ok + '"/>' +
+        '</svg>',
+        "تقريب 37,642 إلى أقرب ألف: يقع بعد المنتصف 37,500 فهو أقرب إلى 38,000",
+        "ltr"
+      );
+    }
+
+    if (kind === "g4_regroup_add") {
+      return wrap(
+        '<svg viewBox="0 0 420 132" width="100%" style="max-width:440px;display:block;margin:0 auto">' +
+          '<rect x="20" y="14" width="175" height="104" rx="10" fill="' + accSoft + '" stroke="' + acc + '" stroke-width="1.5"/>' +
+          '<text x="107" y="34" font-size="12" font-weight="800" fill="' + acc + '" text-anchor="middle">جمع مع إعادة التجميع</text>' +
+          '<text x="107" y="54" font-size="11" fill="' + warm + '" text-anchor="middle">  ¹  ¹  ¹</text>' +
+          '<text x="107" y="72" font-size="13" font-weight="700" fill="' + fg + '" text-anchor="middle">2,468 + 1,755</text>' +
+          '<line x1="48" y1="82" x2="166" y2="82" stroke="' + fg + '" stroke-width="1.5"/>' +
+          '<text x="107" y="102" font-size="15" font-weight="800" fill="' + ok + '" text-anchor="middle">= 4,223</text>' +
+          '<rect x="225" y="14" width="175" height="104" rx="10" fill="' + warnSoft + '" stroke="' + warm + '" stroke-width="1.5"/>' +
+          '<text x="312" y="34" font-size="12" font-weight="800" fill="' + warm + '" text-anchor="middle">طرح مع أصفار</text>' +
+          '<text x="312" y="54" font-size="11" fill="' + acc + '" text-anchor="middle">4 مئات، 9 عشرات، 10 آحاد</text>' +
+          '<text x="312" y="72" font-size="13" font-weight="700" fill="' + fg + '" text-anchor="middle">500 − 237</text>' +
+          '<line x1="253" y1="82" x2="371" y2="82" stroke="' + fg + '" stroke-width="1.5"/>' +
+          '<text x="312" y="102" font-size="15" font-weight="800" fill="' + ok + '" text-anchor="middle">= 263</text>' +
+        '</svg>',
+        "إعادة التجميع في الجمع والطرح مع وجود الأصفار"
+      );
+    }
+
+    if (kind === "g4_bar_chart") {
+      const bars = [
+        { name: "سارة", v: 8, x: 95, h: 80, c: acc },
+        { name: "خالد", v: 6, x: 195, h: 60, c: ok },
+        { name: "عمر", v: 4, x: 295, h: 40, c: warm }
+      ];
+      return wrap(
+        '<svg viewBox="0 0 420 138" width="100%" style="max-width:440px;display:block;margin:0 auto">' +
+          '<line x1="60" y1="20" x2="60" y2="108" stroke="' + fg + '" stroke-width="2"/>' +
+          '<line x1="60" y1="108" x2="380" y2="108" stroke="' + fg + '" stroke-width="2"/>' +
+          [2, 4, 6, 8].map((t) => '<line x1="56" y1="' + (108 - t * 10) + '" x2="375" y2="' + (108 - t * 10) + '" stroke="' + grid + '" stroke-dasharray="3,3"/><text x="48" y="' + (112 - t * 10) + '" font-size="11" fill="' + muted + '" text-anchor="end">' + t + '</text>').join("") +
+          bars.map((b) => '<rect x="' + b.x + '" y="' + (108 - b.h) + '" width="44" height="' + b.h + '" rx="6" fill="' + b.c + '" opacity="0.85"/><text x="' + (b.x + 22) + '" y="' + (102 - b.h) + '" font-size="12" font-weight="800" fill="' + b.c + '" text-anchor="middle">' + b.v + '</text><text x="' + (b.x + 22) + '" y="126" font-size="12" font-weight="700" fill="' + fg + '" text-anchor="middle">' + b.name + '</text>').join("") +
+        '</svg>',
+        "تمثيل بالأعمدة لعدد الكتب المقروءة بتدريج منتظم (قفزة بمقدار 2)"
+      );
+    }
+
+    if (kind === "g4_cell_compare") {
+      return wrap(
+        '<svg viewBox="0 0 460 148" width="100%" style="max-width:480px;display:block;margin:0 auto">' +
+          '<rect x="18" y="16" width="196" height="116" rx="14" fill="' + okSoft + '" stroke="' + ok + '" stroke-width="3"/>' +
+          '<rect x="26" y="24" width="180" height="100" rx="10" fill="' + svgBg + '" stroke="' + ok + '" stroke-width="1.2" stroke-dasharray="4,2"/>' +
+          '<text x="116" y="42" font-size="12" font-weight="800" fill="' + ok + '" text-anchor="middle">الخلية النباتية</text>' +
+          '<circle cx="80" cy="78" r="16" fill="' + accSoft + '" stroke="' + acc + '" stroke-width="1.5"/>' +
+          '<text x="80" y="82" font-size="10" font-weight="700" fill="' + acc + '" text-anchor="middle">نواة</text>' +
+          '<ellipse cx="146" cy="78" rx="28" ry="18" fill="' + warnSoft + '" stroke="' + warm + '" stroke-width="1.5"/>' +
+          '<text x="146" y="82" font-size="9.5" font-weight="700" fill="' + warm + '" text-anchor="middle">فجوة كبيرة</text>' +
+          '<ellipse cx="56" cy="106" rx="12" ry="6" fill="' + ok + '"/><ellipse cx="170" cy="106" rx="12" ry="6" fill="' + ok + '"/>' +
+          '<text x="116" y="116" font-size="9.5" font-weight="700" fill="' + ok + '" text-anchor="middle">جدار خلوي + بلاستيدات خضراء</text>' +
+          '<ellipse cx="345" cy="74" rx="94" ry="56" fill="' + accSoft + '" stroke="' + acc + '" stroke-width="2"/>' +
+          '<text x="345" y="42" font-size="12" font-weight="800" fill="' + acc + '" text-anchor="middle">الخلية الحيوانية</text>' +
+          '<circle cx="345" cy="76" r="17" fill="' + card + '" stroke="' + acc + '" stroke-width="1.8"/>' +
+          '<text x="345" y="80" font-size="10" font-weight="700" fill="' + fg + '" text-anchor="middle">نواة</text>' +
+          '<circle cx="295" cy="82" r="8" fill="' + warnSoft + '" stroke="' + warm + '"/><circle cx="395" cy="82" r="8" fill="' + warnSoft + '" stroke="' + warm + '"/>' +
+          '<text x="345" y="114" font-size="9.5" fill="' + muted + '" text-anchor="middle">بلا جدار خلوي ولا بلاستيدات</text>' +
+        '</svg>',
+        "مقارنة بصرية بين الخلية النباتية (صندوقية بجدار وبلاستيدات) والخلية الحيوانية"
+      );
+    }
+
+    if (kind === "g4_vertebrates") {
+      const groups = [
+        { t: "الأسماك", d: "قشور • متغيرة", x: 10, c: acc, bg: accSoft },
+        { t: "البرمائيات", d: "جلد رطب • متغيرة", x: 100, c: ok, bg: okSoft },
+        { t: "الزواحف", d: "حراشف • متغيرة", x: 190, c: warm, bg: warnSoft },
+        { t: "الطيور", d: "ريش • ثابتة ★", x: 280, c: ok, bg: okSoft },
+        { t: "الثدييات", d: "شعر • ثابتة ★", x: 370, c: acc, bg: accSoft }
+      ];
+      return wrap(
+        '<svg viewBox="0 0 460 110" width="100%" style="max-width:480px;display:block;margin:0 auto">' +
+          groups.map((g) => '<rect x="' + g.x + '" y="18" width="82" height="74" rx="10" fill="' + g.bg + '" stroke="' + g.c + '" stroke-width="1.5"/><text x="' + (g.x + 41) + '" y="46" font-size="11.5" font-weight="800" fill="' + g.c + '" text-anchor="middle">' + g.t + '</text><text x="' + (g.x + 41) + '" y="72" font-size="9.5" fill="' + fg + '" text-anchor="middle">' + g.d + '</text>').join("") +
+        '</svg>',
+        "المجموعات الخمس الرئيسة للفقاريات (الطيور والثدييات فقط ثابتة الحرارة)"
+      );
+    }
+
+    if (kind === "g4_food_chain") {
+      const steps = [
+        { t: "☀️ الشمس", sub: "مصدر الطاقة", x: 360, c: warm, bg: warnSoft },
+        { t: "🌿 منتِج", sub: "نباتات", x: 245, c: ok, bg: okSoft },
+        { t: "🐇 مستهلك", sub: "آكل أعشاب/لحوم", x: 130, c: acc, bg: accSoft },
+        { t: "🍄 محلِّلات", sub: "بكتيريا وفطريات", x: 15, c: bad, bg: badSoft }
+      ];
+      return wrap(
+        '<svg viewBox="0 0 460 108" width="100%" style="max-width:480px;display:block;margin:0 auto">' +
+          steps.map((s) => '<rect x="' + s.x + '" y="20" width="90" height="66" rx="10" fill="' + s.bg + '" stroke="' + s.c + '" stroke-width="1.5"/><text x="' + (s.x + 45) + '" y="46" font-size="11.5" font-weight="800" fill="' + s.c + '" text-anchor="middle">' + s.t + '</text><text x="' + (s.x + 45) + '" y="68" font-size="9.5" fill="' + fg + '" text-anchor="middle">' + s.sub + '</text>').join("") +
+          [358, 243, 128].map((ax) => '<line x1="' + ax + '" y1="53" x2="' + (ax - 18) + '" y2="53" stroke="' + fg + '" stroke-width="2"/><polygon points="' + (ax - 22) + ',53 ' + (ax - 14) + ',48 ' + (ax - 14) + ',58" fill="' + fg + '"/>').join("") +
+        '</svg>',
+        "مسار انتقال الطاقة في السلسلة الغذائية من الشمس إلى المنتِجات فالمستهلكات فالمحلِّلات"
+      );
+    }
+
+    if (kind === "m2_sci_notation") {
+      return wrap(
+        '<svg viewBox="0 0 450 116" width="100%" style="max-width:470px;display:block;margin:0 auto">' +
+          '<rect x="16" y="16" width="200" height="84" rx="10" fill="' + okSoft + '" stroke="' + ok + '" stroke-width="1.5"/>' +
+          '<text x="116" y="38" font-size="12" font-weight="800" fill="' + ok + '" text-anchor="middle">عدد كبير ← أس موجب</text>' +
+          '<text x="116" y="64" font-size="13" font-weight="700" fill="' + fg + '" text-anchor="middle">45,000 = 4.5 × 10⁴</text>' +
+          '<text x="116" y="86" font-size="10.5" fill="' + muted + '" text-anchor="middle">تحريك الفاصلة 4 منازل لليسار</text>' +
+          '<rect x="234" y="16" width="200" height="84" rx="10" fill="' + accSoft + '" stroke="' + acc + '" stroke-width="1.5"/>' +
+          '<text x="334" y="38" font-size="12" font-weight="800" fill="' + acc + '" text-anchor="middle">عدد صغير ← أس سالب</text>' +
+          '<text x="334" y="64" font-size="13" font-weight="700" fill="' + fg + '" text-anchor="middle">0.0032 = 3.2 × 10⁻³</text>' +
+          '<text x="334" y="86" font-size="10.5" fill="' + muted + '" text-anchor="middle">تحريك الفاصلة 3 منازل لليمين</text>' +
+        '</svg>',
+        "الصيغة العلمية أ × 10ⁿ حيث 1 ≤ أ < 10"
+      );
+    }
+
+    if (kind === "m2_real_numbers") {
+      return wrap(
+        '<svg viewBox="0 0 460 148" width="100%" style="max-width:480px;display:block;margin:0 auto">' +
+          '<rect x="12" y="10" width="436" height="128" rx="14" fill="' + soft + '" stroke="' + fg + '" stroke-width="1.5"/>' +
+          '<text x="230" y="28" font-size="12" font-weight="800" fill="' + fg + '" text-anchor="middle">الأعداد الحقيقية (ح)</text>' +
+          '<rect x="24" y="38" width="266" height="90" rx="10" fill="' + accSoft + '" stroke="' + acc + '" stroke-width="1.5"/>' +
+          '<text x="157" y="55" font-size="11.5" font-weight="800" fill="' + acc + '" text-anchor="middle">النسبية (ن): 3/4 ، −0.5 ، 0.3̄</text>' +
+          '<rect x="42" y="64" width="230" height="54" rx="8" fill="' + okSoft + '" stroke="' + ok + '" stroke-width="1.2"/>' +
+          '<text x="157" y="80" font-size="10.5" font-weight="700" fill="' + ok + '" text-anchor="middle">الصحيحة (ص): ... −2، −1، 0، 1، 2</text>' +
+          '<rect x="76" y="88" width="162" height="24" rx="6" fill="' + card + '" stroke="' + ok + '"/>' +
+          '<text x="157" y="104" font-size="10" font-weight="700" fill="' + fg + '" text-anchor="middle">الكلية: 0، 1، 2، 3 ...</text>' +
+          '<rect x="302" y="38" width="134" height="90" rx="10" fill="' + warnSoft + '" stroke="' + warm + '" stroke-width="1.5"/>' +
+          '<text x="369" y="64" font-size="11.5" font-weight="800" fill="' + warm + '" text-anchor="middle">غير النسبية</text>' +
+          '<text x="369" y="90" font-size="13" font-weight="800" fill="' + fg + '" text-anchor="middle">√2 ، √5 ، π</text>' +
+          '<text x="369" y="112" font-size="9.5" fill="' + muted + '" text-anchor="middle">غير منتهٍ وغير دوري</text>' +
+        '</svg>',
+        "تصنيف الأعداد الحقيقية إلى نسبية (وتشمل الصحيحة والكلية) وغير نسبية"
+      );
+    }
+
+    if (kind === "m2_pythagoras") {
+      return wrap(
+        '<svg viewBox="0 0 420 148" width="100%" style="max-width:440px;display:block;margin:0 auto">' +
+          '<polygon points="90,120 270,120 90,30" fill="' + accSoft + '" stroke="' + acc + '" stroke-width="2.5"/>' +
+          '<rect x="90" y="104" width="16" height="16" fill="none" stroke="' + warm + '" stroke-width="2"/>' +
+          '<text x="72" y="80" font-size="13" font-weight="800" fill="' + fg + '" text-anchor="end">أ = 6</text>' +
+          '<text x="180" y="138" font-size="13" font-weight="800" fill="' + fg + '" text-anchor="middle">ب = 8</text>' +
+          '<text x="200" y="68" font-size="13" font-weight="800" fill="' + ok + '">الوتر جـ = 10</text>' +
+          '<rect x="292" y="34" width="116" height="78" rx="10" fill="' + okSoft + '" stroke="' + ok + '" stroke-width="1.5"/>' +
+          '<text x="350" y="58" font-size="13" font-weight="800" fill="' + ok + '" text-anchor="middle">جـ² = أ² + ب²</text>' +
+          '<text x="350" y="80" font-size="11.5" fill="' + fg + '" text-anchor="middle">6² + 8² = 100</text>' +
+          '<text x="350" y="100" font-size="12" font-weight="800" fill="' + acc + '" text-anchor="middle">جـ = √100 = 10</text>' +
+        '</svg>',
+        "نظرية فيثاغورس في المثلث القائم الزاوية: مربع الوتر = مجموع مربعي الساقين",
+        "ltr"
+      );
+    }
+
+    if (kind === "m2_rate_slope") {
+      return wrap(
+        '<svg viewBox="0 0 420 140" width="100%" style="max-width:440px;display:block;margin:0 auto">' +
+          '<line x1="60" y1="115" x2="240" y2="115" stroke="' + fg + '" stroke-width="2"/>' +
+          '<line x1="60" y1="115" x2="60" y2="20" stroke="' + fg + '" stroke-width="2"/>' +
+          '<line x1="60" y1="115" x2="220" y2="35" stroke="' + ok + '" stroke-width="3"/>' +
+          '<circle cx="60" cy="115" r="5" fill="' + warm + '"/>' +
+          '<circle cx="140" cy="75" r="5" fill="' + acc + '"/>' +
+          '<circle cx="220" cy="35" r="5" fill="' + acc + '"/>' +
+          '<text x="72" y="130" font-size="11" fill="' + warm + '" font-weight="700">(0, 0) نقطة الأصل</text>' +
+          '<rect x="255" y="26" width="150" height="84" rx="10" fill="' + okSoft + '" stroke="' + ok + '" stroke-width="1.5"/>' +
+          '<text x="330" y="52" font-size="12" font-weight="800" fill="' + ok + '" text-anchor="middle">علاقة متناسبة ✓</text>' +
+          '<text x="330" y="74" font-size="11" fill="' + fg + '" text-anchor="middle">خط مستقيم يمر بـ (0,0)</text>' +
+          '<text x="330" y="96" font-size="11" fill="' + acc + '" font-weight="700" text-anchor="middle">النسبة ص/س ثابتة</text>' +
+        '</svg>',
+        "التمثيل البياني للعلاقة المتناسبة: خط مستقيم يمر بنقطة الأصل (0، 0)",
+        "ltr"
+      );
+    }
+
+    if (kind === "m2_similar_tri") {
+      return wrap(
+        '<svg viewBox="0 0 430 138" width="100%" style="max-width:450px;display:block;margin:0 auto">' +
+          '<polygon points="40,112 110,112 40,60" fill="' + accSoft + '" stroke="' + acc + '" stroke-width="2"/>' +
+          '<text x="30" y="90" font-size="11.5" font-weight="700" fill="' + fg + '" text-anchor="end">3</text>' +
+          '<text x="75" y="128" font-size="11.5" font-weight="700" fill="' + fg + '" text-anchor="middle">4</text>' +
+          '<text x="86" y="80" font-size="11.5" font-weight="700" fill="' + acc + '">5</text>' +
+          '<text x="160" y="84" font-size="13" font-weight="800" fill="' + warm + '" text-anchor="middle">× 2 →</text>' +
+          '<polygon points="210,116 350,116 210,20" fill="' + okSoft + '" stroke="' + ok + '" stroke-width="2.5"/>' +
+          '<text x="198" y="72" font-size="12" font-weight="800" fill="' + fg + '" text-anchor="end">6</text>' +
+          '<text x="280" y="132" font-size="12" font-weight="800" fill="' + fg + '" text-anchor="middle">8</text>' +
+          '<text x="296" y="64" font-size="12" font-weight="800" fill="' + ok + '">10</text>' +
+        '</svg>',
+        "مثلثان متشابهان: الزوايا المتناظرة متطابقة والأضلاع متناسبة بعامل مقياس ك = 2",
+        "ltr"
+      );
+    }
+
+    if (kind === "m2_sci_method") {
+      const steps = [
+        { t: "1. المشكلة", x: 356, c: acc, bg: accSoft },
+        { t: "2. الفرضية", x: 242, c: warm, bg: warnSoft },
+        { t: "3. التجربة", x: 128, c: ok, bg: okSoft },
+        { t: "4. الاستنتاج", x: 14, c: acc, bg: accSoft }
+      ];
+      return wrap(
+        '<svg viewBox="0 0 460 90" width="100%" style="max-width:480px;display:block;margin:0 auto">' +
+          steps.map((s) => '<rect x="' + s.x + '" y="20" width="90" height="48" rx="10" fill="' + s.bg + '" stroke="' + s.c + '" stroke-width="1.5"/><text x="' + (s.x + 45) + '" y="49" font-size="11.5" font-weight="800" fill="' + s.c + '" text-anchor="middle">' + s.t + '</text>').join("") +
+          [354, 240, 126].map((ax) => '<line x1="' + ax + '" y1="44" x2="' + (ax - 18) + '" y2="44" stroke="' + fg + '" stroke-width="2"/><polygon points="' + (ax - 22) + ',44 ' + (ax - 14) + ',39 ' + (ax - 14) + ',49" fill="' + fg + '"/>').join("") +
+        '</svg>',
+        "خطوات الطريقة العلمية لحل المشكلات: مشكلة ← فرضية ← تجربة مضبوطة ← استنتاج"
+      );
+    }
+
+    if (kind === "m2_ph_scale") {
+      return wrap(
+        '<svg viewBox="0 0 460 116" width="100%" style="max-width:480px;display:block;margin:0 auto">' +
+          '<rect x="20" y="38" width="190" height="28" rx="6" fill="' + badSoft + '" stroke="' + bad + '" stroke-width="1.5"/>' +
+          '<rect x="212" y="38" width="36" height="28" rx="6" fill="' + okSoft + '" stroke="' + ok + '" stroke-width="2"/>' +
+          '<rect x="250" y="38" width="190" height="28" rx="6" fill="' + accSoft + '" stroke="' + acc + '" stroke-width="1.5"/>' +
+          '<text x="115" y="56" font-size="12" font-weight="800" fill="' + bad + '" text-anchor="middle">حمضي (0 – 6) ← أحمر</text>' +
+          '<text x="230" y="56" font-size="12" font-weight="800" fill="' + ok + '" text-anchor="middle">7</text>' +
+          '<text x="345" y="56" font-size="12" font-weight="800" fill="' + acc + '" text-anchor="middle">قاعدي (8 – 14) ← أزرق</text>' +
+          '<text x="28" y="26" font-size="11" fill="' + bad + '" font-weight="700">0 (ليمون)</text>' +
+          '<text x="230" y="26" font-size="11" fill="' + ok + '" font-weight="800" text-anchor="middle">متعادل (ماء نقي)</text>' +
+          '<text x="432" y="26" font-size="11" fill="' + acc + '" font-weight="700" text-anchor="end">14 (منظفات)</text>' +
+          '<text x="230" y="92" font-size="11" fill="' + muted + '" text-anchor="middle">تفاعل التعادل: حمض + قاعدة ← ملح + ماء</text>' +
+        '</svg>',
+        "مقياس الرقم الهيدروجيني (pH) من 0 إلى 14",
+        "ltr"
+      );
+    }
+
+    if (kind === "m2_states_matter") {
+      return wrap(
+        '<svg viewBox="0 0 460 120" width="100%" style="max-width:480px;display:block;margin:0 auto">' +
+          '<rect x="20" y="26" width="110" height="58" rx="10" fill="' + accSoft + '" stroke="' + acc + '" stroke-width="1.5"/>' +
+          '<text x="75" y="50" font-size="12.5" font-weight="800" fill="' + acc + '" text-anchor="middle">صلب 🧊</text>' +
+          '<text x="75" y="70" font-size="10" fill="' + fg + '" text-anchor="middle">شكل وحجم ثابتان</text>' +
+          '<rect x="175" y="26" width="110" height="58" rx="10" fill="' + okSoft + '" stroke="' + ok + '" stroke-width="1.5"/>' +
+          '<text x="230" y="50" font-size="12.5" font-weight="800" fill="' + ok + '" text-anchor="middle">سائل 💧</text>' +
+          '<text x="230" y="70" font-size="10" fill="' + fg + '" text-anchor="middle">حجم ثابت فقط</text>' +
+          '<rect x="330" y="26" width="110" height="58" rx="10" fill="' + warnSoft + '" stroke="' + warm + '" stroke-width="1.5"/>' +
+          '<text x="385" y="50" font-size="12.5" font-weight="800" fill="' + warm + '" text-anchor="middle">غاز 💨</text>' +
+          '<text x="385" y="70" font-size="10" fill="' + fg + '" text-anchor="middle">شكل وحجم متغيران</text>' +
+          '<text x="152" y="42" font-size="10" font-weight="700" fill="' + bad + '" text-anchor="middle">انصهار →</text>' +
+          '<text x="152" y="72" font-size="10" font-weight="700" fill="' + acc + '" text-anchor="middle">← تجمد</text>' +
+          '<text x="307" y="42" font-size="10" font-weight="700" fill="' + bad + '" text-anchor="middle">تبخر →</text>' +
+          '<text x="307" y="72" font-size="10" font-weight="700" fill="' + acc + '" text-anchor="middle">← تكثف</text>' +
+          '<path d="M 75 90 Q 230 116 385 90" fill="none" stroke="' + warm + '" stroke-width="1.8" stroke-dasharray="4,3"/>' +
+          '<text x="230" y="112" font-size="10.5" font-weight="800" fill="' + warm + '" text-anchor="middle">التسامي (صلب ← غاز مباشرةً)</text>' +
+        '</svg>',
+        "حالات المادة وتحولاتها الماصة والطاردة للطاقة الحرارية",
+        "ltr"
+      );
+    }
+
+    if (kind === "m2_energy_pendulum") {
+      return wrap(
+        '<svg viewBox="0 0 420 144" width="100%" style="max-width:440px;display:block;margin:0 auto">' +
+          '<line x1="150" y1="14" x2="270" y2="14" stroke="' + fg + '" stroke-width="3"/>' +
+          '<line x1="210" y1="14" x2="115" y2="88" stroke="' + muted + '" stroke-width="1.5" stroke-dasharray="4,3"/>' +
+          '<line x1="210" y1="14" x2="210" y2="108" stroke="' + fg + '" stroke-width="2"/>' +
+          '<line x1="210" y1="14" x2="305" y2="88" stroke="' + muted + '" stroke-width="1.5" stroke-dasharray="4,3"/>' +
+          '<circle cx="115" cy="88" r="14" fill="' + warnSoft + '" stroke="' + warm + '" stroke-width="2"/>' +
+          '<circle cx="210" cy="108" r="15" fill="' + okSoft + '" stroke="' + ok + '" stroke-width="2.5"/>' +
+          '<circle cx="305" cy="88" r="14" fill="' + warnSoft + '" stroke="' + warm + '" stroke-width="2"/>' +
+          '<text x="72" y="72" font-size="10.5" font-weight="800" fill="' + warm + '" text-anchor="middle">وضع عظمى</text>' +
+          '<text x="72" y="88" font-size="9.5" fill="' + muted + '" text-anchor="middle">حركة = 0</text>' +
+          '<text x="348" y="72" font-size="10.5" font-weight="800" fill="' + warm + '" text-anchor="middle">وضع عظمى</text>' +
+          '<text x="348" y="88" font-size="9.5" fill="' + muted + '" text-anchor="middle">حركة = 0</text>' +
+          '<text x="210" y="138" font-size="11" font-weight="800" fill="' + ok + '" text-anchor="middle">حركية عظمى (أسرع نقطة)</text>' +
+        '</svg>',
+        "تحولات طاقة الوضع والطاقة الحركية في البندول وفق قانون حفظ الطاقة"
+      );
+    }
+
     return "";
   }
 

@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const GRADE_LABELS = { g3: "ثالث ابتدائي", g6: "سادس ابتدائي", m3: "ثالث متوسط" };
+  const GRADE_LABELS = { g3: "ثالث ابتدائي", g4: "رابع ابتدائي", g6: "سادس ابتدائي", m2: "ثاني متوسط", m3: "ثالث متوسط" };
   let hooks = {
     render: function () {},
     showToast: function () {},
@@ -115,7 +115,7 @@
     const s = st.stats || {};
     const g = s.grades || {};
     const total = Number(s.total_users || 0);
-    const grades = ["g3", "g6", "m3"].map(function (id) {
+    const grades = ["g3", "g4", "g6", "m2", "m3"].map(function (id) {
       const n = Number(g[id] || 0);
       const pct = total ? Math.round((n / total) * 100) : 0;
       return (
@@ -140,7 +140,7 @@
   }
 
   function renderUsersTab() {
-    const filters = [["all", "الكل"], ["g3", "ثالث ابتدائي"], ["g6", "سادس ابتدائي"], ["m3", "ثالث متوسط"]].map(function (f) {
+    const filters = [["all", "الكل"], ["g3", "ثالث ابتدائي"], ["g4", "رابع ابتدائي"], ["g6", "سادس ابتدائي"], ["m2", "ثاني متوسط"], ["m3", "ثالث متوسط"]].map(function (f) {
       return '<button type="button" class="choice-pill' + (st.grade === f[0] ? " active" : "") + '" data-action="adm-grade" data-val="' + f[0] + '">' + f[1] + '</button>';
     }).join("");
 

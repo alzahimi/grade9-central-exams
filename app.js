@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const GRADE_ORDER = ["g3", "g6", "m3"];
+  const GRADE_ORDER = ["g3", "g4", "g6", "m2", "m3"];
   const GRADES = window.GRADES_DATA || {};
 
   function getGrade(gradeId) {
@@ -32,7 +32,7 @@
     view: "home", // home | lughati | math | science | english | exam | mistakes | flashcards | summary
     activeUnit: "all",
     query: "",
-    gradeStore: { g3: emptyBucket(), g6: emptyBucket(), m3: emptyBucket() },
+    gradeStore: { g3: emptyBucket(), g4: emptyBucket(), g6: emptyBucket(), m2: emptyBucket(), m3: emptyBucket() },
     doneMap: {},
     starredMap: {},
     mistakes: {},
@@ -86,7 +86,7 @@
     state.summarySub = "all";
     state.fcKnown = {};
     initFlashcards("all", false);
-    document.title = "الاختبارات المركزية — " + getGrade().shortName + " (ف1)";
+    document.title = (getGrade().heroPrefix || "الاختبارات المركزية") + " — " + getGrade().shortName + " (ف1)";
     saveState();
     if (!silent) {
       showToast("تم التبديل إلى " + getGrade().name + " ✓");
@@ -135,7 +135,7 @@
       }
     } catch (_) {}
     bindActiveGradeBucket();
-    document.title = "الاختبارات المركزية — " + getGrade().shortName + " (ف1)";
+    document.title = (getGrade().heroPrefix || "الاختبارات المركزية") + " — " + getGrade().shortName + " (ف1)";
   }
 
   function saveState() {
@@ -464,7 +464,7 @@
     const grade = getGrade();
     const stats = getProgressStats();
     const lines = [
-      "📚 ملخص إنجازي في الاختبارات المركزية — " + grade.name + " (" + grade.term + ")",
+      "📚 ملخص إنجازي في " + (grade.heroPrefix || "الاختبارات المركزية") + " — " + grade.name + " (" + grade.term + ")",
       "التقدم العام: " + stats.done + " / " + stats.total + " درس (" + stats.pct + "%)"
     ];
     for (const s of getSubjects()) {
@@ -476,7 +476,7 @@
     const errCount = Object.keys(state.mistakes).length;
     lines.push("★ الدروس المهمة للمراجعة: " + starCount + " | أخطائي للتدريب: " + errCount);
     const baseUrl = window.location.origin + window.location.pathname;
-    shareOrCopy("تقدمي في الاختبارات المركزية — " + grade.shortName, lines.join("\n"), baseUrl);
+    shareOrCopy("تقدمي في " + (grade.heroPrefix || "الاختبارات المركزية") + " — " + grade.shortName, lines.join("\n"), baseUrl);
   }
 
   function shareLesson(subId, lessonId) {
@@ -523,7 +523,7 @@
     if (!hash.startsWith("#lesson=")) return false;
     const raw = decodeURIComponent(hash.slice("#lesson=".length));
     // Format 1: <grade>-<subId>-<lessonId>
-    const mGrade = raw.match(/^(g3|g6|m3)-([a-z]+)-(.+)$/i);
+    const mGrade = raw.match(/^(g3|g4|g6|m2|m3)-([a-z]+)-(.+)$/i);
     if (mGrade) {
       const gId = mGrade[1].toLowerCase();
       const subId = mGrade[2];
@@ -877,7 +877,7 @@
       '<section class="hero">' +
         '<div class="hero-top">' +
           '<div>' +
-            '<h1>' + esc(grade.icon || "🎓") + ' الاختبارات المركزية — ' + esc(grade.name) + '</h1>' +
+            '<h1>' + esc(grade.icon || "🎓") + ' ' + esc(grade.heroPrefix || "الاختبارات المركزية") + ' — ' + esc(grade.name) + '</h1>' +
             '<p>' + esc(grade.term) + ' • ' + esc(grade.subtitle) + ' — يعمل بدون إنترنت</p>' +
           '</div>' +
         '</div>' +
@@ -902,7 +902,7 @@
         '<div class="card tool-card" data-action="nav" data-val="exam">' +
           '<div class="tool-card-icon">⏱</div>' +
           '<div class="tool-card-title">الاختبار التجريبي بمؤقّت</div>' +
-          '<div class="tool-card-desc">محاكاة الاختبار المركزي (' + bankCount + ' سؤالًا) مع تصحيح وتعليل فوري</div>' +
+          '<div class="tool-card-desc">' + (grade.isCentral === false ? 'اختبار تجريبي شامل' : 'محاكاة الاختبار المركزي') + ' (' + bankCount + ' سؤالًا) مع تصحيح وتعليل فوري</div>' +
         '</div>' +
         '<div class="card tool-card" data-action="nav" data-val="mistakes">' +
           '<div class="tool-card-icon">★</div>' +
@@ -971,7 +971,7 @@
 
           // Notes
           if (l.n && l.n.length) {
-            bodyHtml += '<div class="note-box"><strong>💡 تنبيهات مهمة للاختبار المركزي:</strong>' + renderRuleList(l.n) + '</div>';
+            bodyHtml += '<div class="note-box"><strong>💡 ' + (getGrade().isCentral === false ? 'تنبيهات مهمة للاختبار:' : 'تنبيهات مهمة للاختبار المركزي:') + '</strong>' + renderRuleList(l.n) + '</div>';
           }
 
           // SVG Diagram
@@ -1043,7 +1043,7 @@
               fbHtml = '<div class="quiz-feedback ' + fbCls + '">' + fbPrefix + renderRich(l.q[3]) + '</div>';
             }
 
-            bodyHtml += '<div class="sec-title">🎯 نموذج سؤال بأسلوب الاختبار المركزي</div>' +
+            bodyHtml += '<div class="sec-title">🎯 ' + (getGrade().isCentral === false ? 'نموذج سؤال بأسلوب الاختبار' : 'نموذج سؤال بأسلوب الاختبار المركزي') + '</div>' +
               '<div class="quiz-box">' +
                 '<div class="quiz-q">' + renderRich(l.q[0]) + '</div>' +
                 '<div class="quiz-opts">' + qOptsHtml + '</div>' +
@@ -1141,7 +1141,7 @@
       const availCount = buildQuestionBank(cfg.sub).length;
       return (
         '<section class="card">' +
-          '<h2 style="margin-top:0;color:var(--accent)">⏱ الاختبار التجريبي بمؤقّت (محاكاة الاختبار المركزي)</h2>' +
+          '<h2 style="margin-top:0;color:var(--accent)">⏱ الاختبار التجريبي بمؤقّت (' + (getGrade().isCentral === false ? 'مراجعة شاملة للفصل' : 'محاكاة الاختبار المركزي') + ')</h2>' +
           '<p style="color:var(--sub);margin-top:0">اختاري المادة وعدد الأسئلة والمدة الزمنية؛ وستُحفظ أي أخطاء تلقائيًا في قائمة «أخطائي» لمراجعتها لاحقًا.</p>' +
           '<div class="grid-2">' +
             '<div>' +

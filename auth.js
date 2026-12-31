@@ -6,7 +6,9 @@
   const PROFILE_CACHE_KEY = "central_exams_profile_cache_v1";
   const GRADE_LABELS = {
     g3: "ثالث ابتدائي",
+    g4: "رابع ابتدائي",
     g6: "سادس ابتدائي",
+    m2: "ثاني متوسط",
     m3: "ثالث متوسط"
   };
 
@@ -866,7 +868,9 @@
               '<span>الصف الدراسي</span>' +
               '<div class="choice-pills">' +
                 '<button type="button" class="choice-pill' + (f.grade === "g3" ? " active" : "") + '" data-action="auth-grade" data-val="g3">🌱 ثالث ابتدائي</button>' +
+                '<button type="button" class="choice-pill' + (f.grade === "g4" ? " active" : "") + '" data-action="auth-grade" data-val="g4">📘 رابع ابتدائي</button>' +
                 '<button type="button" class="choice-pill' + (f.grade === "g6" ? " active" : "") + '" data-action="auth-grade" data-val="g6">🚀 سادس ابتدائي</button>' +
+                '<button type="button" class="choice-pill' + (f.grade === "m2" ? " active" : "") + '" data-action="auth-grade" data-val="m2">📗 ثاني متوسط</button>' +
                 '<button type="button" class="choice-pill' + (f.grade === "m3" ? " active" : "") + '" data-action="auth-grade" data-val="m3">🎓 ثالث متوسط</button>' +
               '</div>' +
             '</div>' +
@@ -935,7 +939,7 @@
           '<p class="welcome-free">الموقع مجاني بالكامل لجميع الطلاب والطالبات</p>' +
           '<div class="welcome-stats">' +
             '<span class="w-stat">🎓 3 صفوف دراسية</span>' +
-            '<span class="w-stat">📚 10 مواد مركزية</span>' +
+            '<span class="w-stat">📚 5 صفوف • 18 مادة</span>' +
             '<span class="w-stat">📖 80 درسًا مشروحًا</span>' +
             '<span class="w-stat">🎨 28 رسمًا توضيحيًا</span>' +
             '<span class="w-stat">⏱ اختبارات محاكاة</span>' +
@@ -996,7 +1000,9 @@
     const filters = [
       { id: "all", label: "الكل" },
       { id: "g3", label: "🌱 ثالث ابتدائي" },
+      { id: "g4", label: "📘 رابع ابتدائي" },
       { id: "g6", label: "🚀 سادس ابتدائي" },
+      { id: "m2", label: "📗 ثاني متوسط" },
       { id: "m3", label: "🎓 ثالث متوسط" }
     ];
 
@@ -1105,9 +1111,11 @@
               '<div class="auth-field">' +
                 '<span>الصف الدراسي</span>' +
                 '<div class="choice-pills">' +
-                  '<button type="button" class="choice-pill' + (ef.grade === "g3" ? " active" : "") + '" data-action="acc-grade" data-val="g3">ثالث ابتدائي</button>' +
-                  '<button type="button" class="choice-pill' + (ef.grade === "g6" ? " active" : "") + '" data-action="acc-grade" data-val="g6">سادس ابتدائي</button>' +
-                  '<button type="button" class="choice-pill' + (ef.grade === "m3" ? " active" : "") + '" data-action="acc-grade" data-val="m3">ثالث متوسط</button>' +
+                  '<button type="button" class="choice-pill' + (ef.grade === "g3" ? " active" : "") + '" data-action="acc-grade" data-val="g3">🌱 ثالث ابتدائي</button>' +
+                  '<button type="button" class="choice-pill' + (ef.grade === "g4" ? " active" : "") + '" data-action="acc-grade" data-val="g4">📘 رابع ابتدائي</button>' +
+                  '<button type="button" class="choice-pill' + (ef.grade === "g6" ? " active" : "") + '" data-action="acc-grade" data-val="g6">🚀 سادس ابتدائي</button>' +
+                  '<button type="button" class="choice-pill' + (ef.grade === "m2" ? " active" : "") + '" data-action="acc-grade" data-val="m2">📗 ثاني متوسط</button>' +
+                  '<button type="button" class="choice-pill' + (ef.grade === "m3" ? " active" : "") + '" data-action="acc-grade" data-val="m3">🎓 ثالث متوسط</button>' +
                 '</div>' +
               '</div>' +
               '<div class="auth-field">' +
