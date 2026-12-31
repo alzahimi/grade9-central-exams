@@ -15,6 +15,18 @@
   function getSubjects(gradeId) { return getGrade(gradeId).subjects || []; }
   function getExtraQuestions(gradeId) { return getGrade(gradeId).extraExamQuestions || []; }
   function getFlashcards(gradeId) { return getGrade(gradeId).flashcards || []; }
+  const EXTRA_SUBJECT_LABEL = "إثرائي — ليست ضمن الاختبار المركزي";
+  function isExtraSubject(s) { return !!(s && s.extraSubject); }
+  function getExamSubjects() { return getSubjects().filter((s) => !isExtraSubject(s)); }
+  function comprehensiveExamLabel(n) {
+    const labels = { 1: "مادة واحدة", 2: "المادتين", 3: "المواد الثلاث", 4: "المواد الأربع", 5: "المواد الخمس" };
+    return "شامل (" + (labels[n] || (n + " مواد")) + ")";
+  }
+  function centralSubjectNames() {
+    const names = { lughati: "اللغة العربية", math: "الرياضيات", science: "العلوم", english: "اللغة الإنجليزية" };
+    return getExamSubjects().map((s) => names[s.id] || s.name).join("، ");
+  }
+  function subjectLabel(s) { return s.shortName + (isExtraSubject(s) ? " (إثرائي)" : ""); }
   function getNightSummaries(gradeId) { return getGrade(gradeId).nightSummaries || {}; }
 
   const STORAGE_KEY = "central_exams_all_grades_pwa_v2";
@@ -470,7 +482,7 @@
     for (const s of getSubjects()) {
       const sd = s.lessons.filter((l) => !!state.doneMap[l.id]).length;
       const sp = Math.round((sd / s.lessons.length) * 100);
-      lines.push("• " + s.shortName + ": " + sd + "/" + s.lessons.length + " (" + sp + "%)");
+      lines.push("• " + subjectLabel(s) + ": " + sd + "/" + s.lessons.length + " (" + sp + "%)");
     }
     const starCount = Object.values(state.starredMap).filter(Boolean).length;
     const errCount = Object.keys(state.mistakes).length;
@@ -559,6 +571,7 @@
   function buildQuestionBank(subFilter) {
     const bank = [];
     for (const s of getSubjects()) {
+      if (subFilter === "all" && isExtraSubject(s)) continue;
       if (subFilter !== "all" && s.id !== subFilter) continue;
       for (const l of s.lessons) {
         if (l.q) {
@@ -576,6 +589,7 @@
       }
     }
     for (const ex of getExtraQuestions()) {
+      if (subFilter === "all" && getSubjects().some((s) => isExtraSubject(s) && s.id === (ex.sub || ex.subId))) continue;
       if (subFilter !== "all" && ex.sub !== subFilter) continue;
       bank.push(ex);
     }
@@ -623,7 +637,7 @@
     const total = count === "all" ? rawBank.length : Math.min(Number(count) || 10, rawBank.length);
     let questions = [];
     if (sub === "all") {
-      const subs = getSubjects();
+      const subs = getExamSubjects();
       const bySub = subs.map((s) => rawBank.filter((q) => (q.sub || q.subId) === s.id));
       if (count === "all") {
         bySub.forEach((arr) => { questions = questions.concat(arr); });
@@ -794,7 +808,7 @@
 
     const subjectBtns = getSubjects().map((s) => {
       const act = state.view === s.id ? " active" : "";
-      return '<button class="nav-btn' + act + '" data-action="nav" data-val="' + s.id + '">' + esc(s.shortName) + '</button>';
+      return '<button class="nav-btn' + act + '" data-action="nav" data-val="' + s.id + '"' + (isExtraSubject(s) ? ' title="' + esc(EXTRA_SUBJECT_LABEL) + '"' : '') + '>' + esc(subjectLabel(s)) + '</button>';
     }).join("");
 
     return (
@@ -841,7 +855,9 @@
       const col = getSubAccent(s);
       return (
         '<article class="card subject-card" data-action="nav" data-val="' + s.id + '">' +
-          '<div><span class="sub-badge">' + esc(s.badge) + '</span></div>' +
+          '<div><span class="sub-badge">' + esc(s.badge) + '</span>' +
+            (isExtraSubject(s) ? '<div style="margin-top:6px"><span class="sub-badge extra-subject-badge" style="background:var(--soft);color:var(--text,inherit);border:1px solid currentColor;border-radius:10px">' + esc(EXTRA_SUBJECT_LABEL) + '</span></div>' : '') +
+          '</div>' +
           '<h2>' + esc(s.name) + '</h2>' +
           '<p>' + esc(s.subtitle) + '</p>' +
           '<div style="margin-top:auto">' +
@@ -971,7 +987,7 @@
 
           // Notes
           if (l.n && l.n.length) {
-            bodyHtml += '<div class="note-box"><strong>💡 ' + (getGrade().isCentral === false ? 'تنبيهات مهمة للاختبار:' : 'تنبيهات مهمة للاختبار المركزي:') + '</strong>' + renderRuleList(l.n) + '</div>';
+            bodyHtml += '<div class="note-box"><strong>💡 ' + (getGrade().isCentral === false || isExtraSubject(sub) ? 'تنبيهات مهمة للاختبار:' : 'تنبيهات مهمة للاختبار المركزي:') + '</strong>' + renderRuleList(l.n) + '</div>';
           }
 
           // SVG Diagram
@@ -1043,7 +1059,7 @@
               fbHtml = '<div class="quiz-feedback ' + fbCls + '">' + fbPrefix + renderRich(l.q[3]) + '</div>';
             }
 
-            bodyHtml += '<div class="sec-title">🎯 ' + (getGrade().isCentral === false ? 'نموذج سؤال بأسلوب الاختبار' : 'نموذج سؤال بأسلوب الاختبار المركزي') + '</div>' +
+            bodyHtml += '<div class="sec-title">🎯 ' + (getGrade().isCentral === false || isExtraSubject(sub) ? 'نموذج سؤال بأسلوب الاختبار' : 'نموذج سؤال بأسلوب الاختبار المركزي') + '</div>' +
               '<div class="quiz-box">' +
                 '<div class="quiz-q">' + renderRich(l.q[0]) + '</div>' +
                 '<div class="quiz-opts">' + qOptsHtml + '</div>' +
@@ -1114,6 +1130,7 @@
           '<div>' +
             '<h1>' + esc(sub.name) + '</h1>' +
             '<p>' + esc(sub.subtitle) + '</p>' +
+            (isExtraSubject(sub) ? '<p><strong>' + esc(EXTRA_SUBJECT_LABEL) + '</strong> — متاحة للمراجعة الإضافية.</p>' : '') +
           '</div>' +
         '</div>' +
         '<div class="progress-box">' +
@@ -1141,14 +1158,15 @@
       const availCount = buildQuestionBank(cfg.sub).length;
       return (
         '<section class="card">' +
-          '<h2 style="margin-top:0;color:var(--accent)">⏱ الاختبار التجريبي بمؤقّت (' + (getGrade().isCentral === false ? 'مراجعة شاملة للفصل' : 'محاكاة الاختبار المركزي') + ')</h2>' +
+          '<h2 style="margin-top:0;color:var(--accent)">⏱ الاختبار التجريبي بمؤقّت (' + (getGrade().isCentral === false ? 'مراجعة شاملة للفصل' : isExtraSubject(getSubject(cfg.sub)) ? 'ممارسة إثرائية' : 'محاكاة الاختبار المركزي') + ')</h2>' +
           '<p style="color:var(--sub);margin-top:0">اختاري المادة وعدد الأسئلة والمدة الزمنية؛ وستُحفظ أي أخطاء تلقائيًا في قائمة «أخطائي» لمراجعتها لاحقًا.</p>' +
+          (getSubjects().some(isExtraSubject) ? '<div class="note-box" style="margin-bottom:14px"><strong>مواد الاختبار المركزي:</strong> ' + esc(centralSubjectNames()) + '. الاختبار الشامل يغطي هذه المواد فقط مرتبةً حسب المادة. اللغة الإنجليزية: ' + esc(EXTRA_SUBJECT_LABEL) + '، ويمكنكِ إجراء اختبار منفصل لها.</div>' : '') +
           '<div class="grid-2">' +
             '<div>' +
               '<label style="display:block;font-weight:800;margin-bottom:6px">1) المادة:</label>' +
               '<div class="unit-pills">' +
-                '<button class="pill' + (cfg.sub === "all" ? " active" : "") + '" data-action="exam-cfg" data-k="sub" data-v="all">' + (getSubjects().length === 2 ? 'شامل (المادتين)' : getSubjects().length === 4 ? 'شامل (المواد الأربع)' : 'شامل (' + getSubjects().length + ' مواد)') + '</button>' +
-                getSubjects().map((s) => '<button class="pill' + (cfg.sub === s.id ? " active" : "") + '" data-action="exam-cfg" data-k="sub" data-v="' + s.id + '">' + esc(s.shortName) + '</button>').join("") +
+                '<button class="pill' + (cfg.sub === "all" ? " active" : "") + '" data-action="exam-cfg" data-k="sub" data-v="all">' + comprehensiveExamLabel(getExamSubjects().length) + '</button>' +
+                getSubjects().map((s) => '<button class="pill' + (cfg.sub === s.id ? " active" : "") + '" data-action="exam-cfg" data-k="sub" data-v="' + s.id + '">' + esc(subjectLabel(s)) + '</button>').join("") +
               '</div>' +
             '</div>' +
             '<div>' +
@@ -1345,13 +1363,13 @@
           '<button class="pill' + (state.fcSub === "all" ? " active" : "") + '" data-action="fc-sub" data-val="all">الكل (' + getFlashcards().length + ')</button>' +
           getSubjects().map((s) => {
             const cnt = getFlashcards().filter((c) => c.sub === s.id).length;
-            return '<button class="pill' + (state.fcSub === s.id ? " active" : "") + '" data-action="fc-sub" data-val="' + s.id + '">' + esc(s.shortName) + ' (' + cnt + ')</button>';
+            return '<button class="pill' + (state.fcSub === s.id ? " active" : "") + '" data-action="fc-sub" data-val="' + s.id + '">' + esc(subjectLabel(s)) + ' (' + cnt + ')</button>';
           }).join("") +
         '</div>' +
         '<div class="fc-stage">' +
           '<div class="fc-card' + (state.fcFlipped ? " flipped" : "") + '" data-action="fc-flip">' +
             '<div class="fc-face fc-front">' +
-              '<span class="fc-meta">' + esc(subObj ? subObj.shortName : card.sub) + ' • ' + esc(card.cat) + '</span>' +
+              '<span class="fc-meta">' + esc(subObj ? subjectLabel(subObj) : card.sub) + ' • ' + esc(card.cat) + '</span>' +
               '<div class="fc-text"' + (isEng ? ' dir="ltr"' : '') + '>' + esc(card.front) + '</div>' +
               '<div class="fc-hint">👆 انقري لقلب البطاقة وإظهار الإجابة (' + (state.fcIndex + 1) + ' / ' + state.fcOrder.length + ')</div>' +
             '</div>' +
@@ -1377,7 +1395,10 @@
 
   // === Feature #4: Night-Before-Exam Summary ===
   function renderSummary() {
-    const keys = state.summarySub === "all" ? ["lughati", "math", "science", "english"] : [state.summarySub];
+    let keys = state.summarySub === "all" ? ["lughati", "math", "science", "english"] : [state.summarySub];
+    if (getSubjects().some(isExtraSubject)) {
+      keys = keys.filter((k) => !isExtraSubject(getSubject(k))).concat(keys.filter((k) => isExtraSubject(getSubject(k))));
+    }
     const blocksHtml = keys.map((k) => {
       const sheet = getNightSummaries()[k];
       if (!sheet) return "";
@@ -1398,6 +1419,7 @@
       return (
         '<article class="sheet-block">' +
           '<h2>' + esc(sheet.title) + '</h2>' +
+          (isExtraSubject(getSubject(k)) ? '<p dir="rtl"><span class="sub-badge extra-subject-badge">' + esc(EXTRA_SUBJECT_LABEL) + '</span></p>' : '') +
           '<p style="margin:0 0 10px;color:var(--sub);font-size:0.88rem">' + esc(sheet.subtitle) + '</p>' +
           secsHtml +
         '</article>'
@@ -1415,7 +1437,7 @@
         '</div>' +
         '<div class="unit-pills" style="margin-bottom:0">' +
           '<button class="pill' + (state.summarySub === "all" ? " active" : "") + '" data-action="summary-sub" data-val="all">جميع المواد</button>' +
-          getSubjects().map((s) => '<button class="pill' + (state.summarySub === s.id ? " active" : "") + '" data-action="summary-sub" data-val="' + s.id + '">' + esc(s.shortName) + '</button>').join("") +
+          getSubjects().map((s) => '<button class="pill' + (state.summarySub === s.id ? " active" : "") + '" data-action="summary-sub" data-val="' + s.id + '">' + esc(subjectLabel(s)) + '</button>').join("") +
         '</div>' +
       '</section>' +
       blocksHtml

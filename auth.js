@@ -938,13 +938,24 @@
           '<p>شروحات مبسّطة، رسومات توضيحية، بطاقات استذكار، اختبارات محاكاة بمؤقّت، وحفظ تلقائي لإنجازك عبر جميع أجهزتك.</p>' +
           '<p class="welcome-free">الموقع مجاني بالكامل لجميع الطلاب والطالبات</p>' +
           '<div class="welcome-stats">' +
-            '<span class="w-stat">🎓 3 صفوف دراسية</span>' +
-            '<span class="w-stat">📚 5 صفوف • 18 مادة</span>' +
-            '<span class="w-stat">📖 80 درسًا مشروحًا</span>' +
-            '<span class="w-stat">🎨 28 رسمًا توضيحيًا</span>' +
+            '<span class="w-stat">🎓 5 صفوف في الاختبارات المركزية</span>' +
+            '<span class="w-stat">📚 16 مادة مركزية + مادتان إثرائيتان</span>' +
+            '<span class="w-stat">📖 132 درسًا مشروحًا</span>' +
+            '<span class="w-stat">🎨 44 رسمًا توضيحيًا</span>' +
             '<span class="w-stat">⏱ اختبارات محاكاة</span>' +
             '<span class="w-stat">🏆 لوحة الشرف</span>' +
           '</div>' +
+          '<details class="welcome-central-subjects" style="margin-top:14px;text-align:right">' +
+            '<summary style="cursor:pointer;font-weight:700">مواد الاختبارات المركزية — الفصل الدراسي الأول 1448هـ</summary>' +
+            '<ul style="margin:10px 0 0;padding-inline-start:22px;line-height:1.9">' +
+              '<li><strong>الثالث الابتدائي:</strong> اللغة العربية، الرياضيات</li>' +
+              '<li><strong>الرابع الابتدائي:</strong> اللغة العربية، الرياضيات، العلوم</li>' +
+              '<li><strong>السادس الابتدائي:</strong> اللغة العربية، الرياضيات، العلوم، الإنجليزية</li>' +
+              '<li><strong>الثاني المتوسط:</strong> اللغة العربية، الرياضيات، العلوم</li>' +
+              '<li><strong>الثالث المتوسط:</strong> اللغة العربية، الرياضيات، العلوم، الإنجليزية</li>' +
+            '</ul>' +
+            '<p style="margin-top:8px">اللغة الإنجليزية في الرابع الابتدائي والثاني المتوسط متاحة كمادة إثرائية، وليست ضمن الاختبار المركزي لهذين الصفين.</p>' +
+          '</details>' +
         '</section>' +
 
         '<section class="card auth-card">' +

@@ -7,10 +7,10 @@
   "shortName": "ثاني متوسط",
   "stage": "المرحلة المتوسطة",
   "term": "الفصل الدراسي الأول",
-  "badge": "4 مواد • مراجعة الفصل",
-  "heroPrefix": "مراجعة الفصل",
-  "isCentral": false,
-  "subtitle": "لغتي الخالدة • الرياضيات • العلوم • الإنجليزي Super Goal 2",
+  "badge": "3 مواد مركزية",
+  "heroPrefix": "الاختبارات المركزية",
+  "isCentral": true,
+  "subtitle": "مواد الاختبار المركزي: لغتي الخالدة • الرياضيات • العلوم | الإنجليزي Super Goal 2 (إثرائي)",
   "icon": "📗",
   "subjects": [
     {
@@ -2230,6 +2230,7 @@
     },
     {
       "id": "english",
+      "extraSubject": true,
       "name": "اللغة الإنجليزية (Super Goal 2)",
       "shortName": "إنجليزي",
       "subtitle": "Super Goal 2 — Term 1 Units 1–5 (Grammar, Vocab & Pronunciation)",

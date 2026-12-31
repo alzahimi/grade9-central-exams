@@ -7,10 +7,10 @@
   "shortName": "رابع ابتدائي",
   "stage": "المرحلة الابتدائية",
   "term": "الفصل الدراسي الأول",
-  "badge": "4 مواد • مراجعة الفصل",
-  "heroPrefix": "مراجعة الفصل",
-  "isCentral": false,
-  "subtitle": "لغتي • الرياضيات • العلوم • الإنجليزي Top Goal 1",
+  "badge": "3 مواد مركزية",
+  "heroPrefix": "الاختبارات المركزية",
+  "isCentral": true,
+  "subtitle": "مواد الاختبار المركزي: لغتي • الرياضيات • العلوم | الإنجليزي Top Goal 1 (إثرائي)",
   "icon": "📘",
   "subjects": [
     {
@@ -1802,6 +1802,7 @@
     },
     {
       "id": "english",
+      "extraSubject": true,
       "name": "اللغة الإنجليزية (Top Goal 1)",
       "shortName": "إنجليزي",
       "subtitle": "Top Goal 1 — Family Events, Chores, Stories & After-School Fun",
