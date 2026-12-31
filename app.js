@@ -295,9 +295,74 @@
     }
   }
 
-  function speakEnglish(text, btnEl) {
-    if (!text) return;
+  // === English pronunciation: prerecorded clips (audio/) + best device voice as fallback ===
+  let currentAudio = null;
+  let speakToken = 0;
+  let cachedVoice = null;
+
+  function normalizeSpeakText(t) {
+    return String(t || "").replace(/\s+/g, " ").trim();
+  }
+
+  function clearSpeakingUI() {
+    document.querySelectorAll(".speak-btn.speaking").forEach((b) => b.classList.remove("speaking"));
+  }
+
+  function stopCurrentSpeech() {
+    if (currentAudio) {
+      try { currentAudio.pause(); currentAudio.currentTime = 0; } catch (_) {}
+      currentAudio = null;
+    }
+    if ("speechSynthesis" in window) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+  }
+
+  function scoreEnglishVoice(v) {
+    const lang = String(v.lang || "").replace("_", "-").toLowerCase();
+    if (!/^en(-|$)/.test(lang)) return -1;
+    const name = String(v.name || "");
+    let score = 0;
+    if (lang === "en-us") score += 20;
+    else if (lang === "en-gb") score += 15;
+    else score += 5;
+    if (/enhanced|premium|neural|natural/i.test(name)) score += 100;
+    if (/samantha|\bava\b|allison|google us english|microsoft (aria|jenny)|\baria\b|\bjenny\b/i.test(name)) score += 50;
+    if (/compact/i.test(name)) score -= 10;
+    if (v.localService) score += 1;
+    return score;
+  }
+
+  function pickBestEnglishVoice() {
+    if (!("speechSynthesis" in window)) return null;
+    let voices = [];
+    try { voices = window.speechSynthesis.getVoices() || []; } catch (_) { voices = []; }
+    if (!voices.length) return cachedVoice;
+    let best = null;
+    let bestScore = -1;
+    voices.forEach((v) => {
+      const sc = scoreEnglishVoice(v);
+      if (sc > bestScore) { bestScore = sc; best = v; }
+    });
+    cachedVoice = bestScore >= 0 ? best : null;
+    return cachedVoice;
+  }
+
+  if ("speechSynthesis" in window) {
+    try {
+      pickBestEnglishVoice();
+      const onVoices = () => { cachedVoice = null; pickBestEnglishVoice(); };
+      if (typeof window.speechSynthesis.addEventListener === "function") {
+        window.speechSynthesis.addEventListener("voiceschanged", onVoices);
+      } else {
+        window.speechSynthesis.onvoiceschanged = onVoices;
+      }
+    } catch (_) {}
+  }
+
+  function speakWithDeviceVoice(text, btnEl, token) {
     if (!("speechSynthesis" in window)) {
+      if (btnEl) btnEl.classList.remove("speaking");
       showToast("النطق الصوتي غير مدعوم في هذا المتصفح");
       return;
     }
@@ -305,15 +370,58 @@
       window.speechSynthesis.cancel();
       const utt = new SpeechSynthesisUtterance(text);
       utt.lang = "en-US";
-      utt.rate = 0.92;
-      document.querySelectorAll(".speak-btn.speaking").forEach((b) => b.classList.remove("speaking"));
-      if (btnEl) btnEl.classList.add("speaking");
-      utt.onend = () => { if (btnEl) btnEl.classList.remove("speaking"); };
-      utt.onerror = () => { if (btnEl) btnEl.classList.remove("speaking"); };
+      utt.rate = 0.85;
+      utt.pitch = 1;
+      const voice = pickBestEnglishVoice();
+      if (voice) {
+        utt.voice = voice;
+        if (voice.lang) utt.lang = voice.lang;
+      }
+      const done = () => { if (token === speakToken && btnEl) btnEl.classList.remove("speaking"); };
+      utt.onend = done;
+      utt.onerror = done;
       window.speechSynthesis.speak(utt);
     } catch (_) {
+      if (btnEl) btnEl.classList.remove("speaking");
       showToast("تعذّر تشغيل النطق الصوتي الآن");
     }
+  }
+
+  function speakEnglish(text, btnEl) {
+    if (!text) return;
+    const token = ++speakToken;
+    stopCurrentSpeech();
+    clearSpeakingUI();
+    if (btnEl) btnEl.classList.add("speaking");
+
+    const map = window.EN_AUDIO_MAP || {};
+    const src = map[normalizeSpeakText(text)];
+    if (src && typeof Audio !== "undefined") {
+      try {
+        const audio = new Audio(src);
+        audio.preload = "auto";
+        currentAudio = audio;
+        let fellBack = false;
+        const fallback = () => {
+          if (fellBack || token !== speakToken) return;
+          fellBack = true;
+          if (currentAudio === audio) currentAudio = null;
+          speakWithDeviceVoice(text, btnEl, token);
+        };
+        audio.onended = () => {
+          if (token !== speakToken) return;
+          if (currentAudio === audio) currentAudio = null;
+          if (btnEl) btnEl.classList.remove("speaking");
+        };
+        audio.onerror = fallback;
+        const p = audio.play(); // called synchronously inside the tap handler (iOS requirement)
+        if (p && typeof p.catch === "function") p.catch(fallback);
+        return;
+      } catch (_) {
+        currentAudio = null;
+      }
+    }
+    speakWithDeviceVoice(text, btnEl, token);
   }
 
   // === Share Helpers (Feature #9) ===

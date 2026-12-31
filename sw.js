@@ -1,5 +1,5 @@
 /* Service Worker — الاختبارات المركزية ونافس (النسخة السحابية PWA v8) */
-const CACHE_NAME = "central-exams-all-grades-pwa-v11";
+const CACHE_NAME = "central-exams-all-grades-pwa-v12";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
@@ -13,6 +13,7 @@ const PRECACHE_ASSETS = [
   "./data-g6.js",
   "./data-m3.js",
   "./diagrams.js",
+  "./audio-map.js",
   "./app.js",
   "./manifest.json",
   "./icons/icon-192.png",
@@ -41,6 +42,28 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
   if (url.hostname.endsWith("supabase.co") || url.origin !== self.location.origin) return;
+
+  // ملفات النطق الصوتية: من الذاكرة أولًا، وإلا من الشبكة ثم تُحفظ لتعمل بدون إنترنت
+  if (url.pathname.includes("/audio/")) {
+    const audioKey = new URL("./audio/" + url.pathname.split("/audio/").pop(), self.location.href).href;
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(audioKey).then((cached) => {
+          if (cached) return cached;
+          // نجلب الملف كاملًا (بدون Range) حتى يُحفظ رد كامل صالح
+          return fetch(audioKey)
+            .then((res) => {
+              if (res && res.status === 200 && res.type === "basic") {
+                cache.put(audioKey, res.clone());
+              }
+              return res;
+            })
+            .catch(() => Response.error());
+        })
+      )
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(event.request).then((cached) => {
